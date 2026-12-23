@@ -107,12 +107,12 @@ object ClaudeAssistant {
         }
         wokenInCar = CarState.connected
         val prepared = prepare(app) ?: return
-        if (!prepared.askedMusicToPause) return launch(app, prepared.plan)
+        if (!prepared.askedMusicToPause && !wokenInCar) return launch(app, prepared.plan)
 
         WakeReporter.report(WakeState.WAKING)
         val askedFor = epoch
         val startedAt = SystemClock.elapsedRealtime()
-        val wait = QuietWait(startedAt)
+        val wait = QuietWait(startedAt, atLeastMs = if (wokenInCar) QuietWait.CAR_MS else 0)
         val whenQuiet = object : Runnable {
             override fun run() {
                 if (waitingForQuiet !== this) return
@@ -125,7 +125,8 @@ object ClaudeAssistant {
                 waitingForQuiet = null
                 // Ended or cancelled while waiting: don't start Claude now.
                 if (askedFor != epoch) return
-                DiagLog.add("Waited ${now - startedAt} ms for the music; still playing: $playing")
+                DiagLog.add("Waited ${now - startedAt} ms before starting Claude; music still playing: $playing, " +
+                    "audio mode ${app.getSystemService(AudioManager::class.java).mode}")
                 launch(app, prepared.plan)
             }
         }
@@ -139,7 +140,7 @@ object ClaudeAssistant {
     val justAskedMusicToPause: Boolean
         get() = SystemClock.elapsedRealtime() - askedMusicToPauseAt < OWN_PAUSE_MS
 
-    /** The wake that is waiting for the music to stop, if any. A newer wake replaces it. */
+    /** The wake that is waiting for the audio to be free, if any. A newer wake replaces it. */
     private var waitingForQuiet: Runnable? = null
 
     private fun launch(app: Context, methods: List<WakeMethod>) {

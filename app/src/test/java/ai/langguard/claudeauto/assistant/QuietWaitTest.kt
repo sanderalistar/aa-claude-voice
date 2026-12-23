@@ -27,6 +27,14 @@ class QuietWaitTest {
     }
 
     @Test
+    fun inTheCarItWaitsEvenIfNothingPlays() {
+        val wait = QuietWait(start, atLeastMs = QuietWait.CAR_MS)
+        assertFalse(wait.isOver(start, playing = false))
+        assertFalse(wait.isOver(start + QuietWait.CAR_MS - 1, playing = false))
+        assertTrue(wait.isOver(start + QuietWait.CAR_MS, playing = false))
+    }
+
+    @Test
     fun givesUpWaitingForMusicThatWontStop() {
         val wait = QuietWait(start)
         assertFalse(wait.isOver(start + QuietWait.MAX_MS - 1, playing = true))
