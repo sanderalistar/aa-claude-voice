@@ -3,6 +3,7 @@ package ai.langguard.claudeauto.assistant
 import ai.langguard.claudeauto.ClaudeAutoApp
 import ai.langguard.claudeauto.DiagLog
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.LiveData
@@ -22,6 +23,8 @@ object CarState {
      */
     private const val LEFT_CAR_AFTER_MS = 5_000L
 
+    private val CONNECTION: Uri = Uri.parse("content://androidx.car.app.connection")
+    private const val CONNECTION_STATE = "CarConnectionState"
     private const val LEFT_CAR_RETRY_MS = 1_000L
 
     private val RECHECK_MS = longArrayOf(0, 1_500, 3_000)
@@ -48,6 +51,23 @@ object CarState {
 
     /** The phone connected to the car (or this process first saw it connected) less than [ms] ago. */
     fun connectedWithin(ms: Long): Boolean = connected && SystemClock.elapsedRealtime() - connectedAt < ms
+
+    /**
+     * Asks Android Auto directly, rather than going by the last news. The same public source that
+     * [CarConnection] uses, which has no way to ask and wait. If it can't be asked, [connected].
+     */
+    fun askNow(context: Context): Boolean = try {
+        context.contentResolver.query(CONNECTION, arrayOf(CONNECTION_STATE), null, null, null)?.use { answer ->
+            val column = answer.getColumnIndex(CONNECTION_STATE)
+            if (column >= 0 && answer.moveToNext()) {
+                answer.getInt(column) != CarConnection.CONNECTION_TYPE_NOT_CONNECTED
+            } else {
+                false
+            }
+        } ?: false
+    } catch (e: RuntimeException) {
+        connected
+    }
 
     /** Call once, on the main thread (Application.onCreate). */
     fun watch(context: Context) {

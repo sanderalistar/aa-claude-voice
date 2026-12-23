@@ -46,6 +46,8 @@ class ClaudeScreenTest {
         val screen = ClaudeScreen(listOf(ScreenNode(clickable = true, right = 1080, bottom = 2400).add(text)))
         assertFalse(screen.notice!!.certain)
         assertNull(screen.notice!!.button)
+        assertTrue(screen.notice!!.complete)
+        assertFalse(ClaudeScreen(listOf(ScreenNode("Another app is using the audio", right = 600, bottom = 80))).notice!!.complete)
     }
 
     @Test
@@ -53,13 +55,6 @@ class ClaudeScreenTest {
         val mention = ScreenNode(NOTICE, left = 0, top = 1000, right = 300, bottom = 1040)
         val card = card(text, ScreenNode(label = "Dismiss", clickable = true, left = 900, top = 210, right = 980, bottom = 290))
         assertSame(text, ClaudeScreen(listOf(sheet().add(mention).add(card))).notice!!.text)
-    }
-
-    @Test
-    fun unmuteOnlyWhileMuted() {
-        assertNull(ClaudeScreen(listOf(sheet())).unmute)
-        val unmute = ScreenNode(label = "Unmute Claude", clickable = true)
-        assertSame(unmute, ClaudeScreen(listOf(ScreenNode().add(unmute))).unmute)
     }
 
     @Test

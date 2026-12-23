@@ -1,17 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive-icon foreground: a microphone inside the 72dp safe zone of the 108dp canvas. -->
+<!-- A microphone in a burst of rays. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:scaleX="2"
-        android:scaleY="2"
-        android:translateX="30"
-        android:translateY="30">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M12,14c1.66,0 2.99,-1.34 2.99,-3L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3zM17.3,11c0,3 -2.54,5.1 -5.3,5.1S6.7,14 6.7,11L5,11c0,3.41 2.72,6.23 6,6.72L11,21h2v-3.28c3.28,-0.48 6,-3.3 6,-6.72h-1.7z" />
-    </group>
+    <path
+        android:fillColor="#FFFAF3EA"
+        android:pathData="M51.20,40.00L52.00,23.00A2.00,2.00 0 0 1 56.00,23.00L56.80,40.00ZM58.58,40.48L65.77,29.62A2.00,2.00 0 0 1 69.23,31.62L63.42,43.28ZM64.72,44.58L78.98,37.27A2.00,2.00 0 0 1 80.98,40.73L67.52,49.42ZM68.00,51.20L80.00,52.00A2.00,2.00 0 0 1 80.00,56.00L68.00,56.80ZM67.52,58.58L81.85,67.77A2.00,2.00 0 0 1 79.85,71.23L64.72,63.42ZM63.42,64.72L69.48,76.82A2.00,2.00 0 0 1 66.02,78.82L58.58,67.52ZM56.80,68.00L56.00,83.50A2.00,2.00 0 0 1 52.00,83.50L51.20,68.00ZM49.42,67.52L42.23,78.38A2.00,2.00 0 0 1 38.77,76.38L44.58,64.72ZM43.28,63.42L28.15,71.23A2.00,2.00 0 0 1 26.15,67.77L40.48,58.58ZM40.00,56.80L28.00,56.00A2.00,2.00 0 0 1 28.00,52.00L40.00,51.20ZM40.48,49.42L27.02,40.73A2.00,2.00 0 0 1 29.02,37.27L43.28,44.58ZM44.58,43.28L38.52,31.18A2.00,2.00 0 0 1 41.98,29.18L49.42,40.48Z" />
+    <path
+        android:fillColor="#FFFAF3EA"
+        android:pathData="M35.5,54a18.5,18.5 0 1 0 37.0,0a18.5,18.5 0 1 0 -37.0,0Z" />
+    <path
+        android:fillColor="@color/clay"
+        android:pathData="M48.8,46.6a5.2,5.2 0 0 1 10.4,0v8.000000000000002a5.2,5.2 0 0 1 -10.4,0Z" />
+    <path
+        android:strokeColor="@color/clay"
+        android:strokeWidth="2.2399999999999998"
+        android:strokeLineCap="round"
+        android:pathData="M45.2,53.0a8.8,8.8 0 0 0 17.6,0M54,61.8v3.6M50.0,65.39999999999999h8.0" />
 </vector>

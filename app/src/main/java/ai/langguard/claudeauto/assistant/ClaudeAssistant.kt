@@ -2,6 +2,7 @@ package ai.langguard.claudeauto.assistant
 
 import ai.langguard.claudeauto.ClaudeAutoApp
 import ai.langguard.claudeauto.DiagLog
+import ai.langguard.claudeauto.resume.ResumeHelperService
 import android.app.ActivityOptions
 import android.app.KeyguardManager
 import android.app.SearchManager
@@ -20,6 +21,7 @@ import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
 import java.lang.reflect.Method
+import java.util.Locale
 
 /**
  * Finds and wakes the official Claude app as your phone's assistant. This app never talks to
@@ -99,13 +101,14 @@ object ClaudeAssistant {
      * Wakes Claude. Safe to call from the background (the car entries): the power-button path goes
      * through the system UI; everything else goes through [WakeActivity] on the phone's display.
      */
-    fun wake(context: Context, ignoreDebounce: Boolean = false) {
+    fun wake(context: Context, ignoreDebounce: Boolean = false, fromCar: Boolean = false) {
         val app = context.applicationContext
         if (!ignoreDebounce && !claimWake()) {
             DiagLog.add("Wake ignored: another one was asked for moments ago")
             return
         }
-        wokenInCar = CarState.connected
+        // A tap in the car can come before this app has heard that the phone is connected.
+        wokenInCar = fromCar || CarState.connected
         val prepared = prepare(app) ?: return
         if (!prepared.askedMusicToPause && !wokenInCar) return launch(app, prepared.plan)
 
@@ -186,7 +189,8 @@ object ClaudeAssistant {
         val status = status(app)
         DiagLog.add(
             "Wake: assistant=${status.assistant.mode} isClaude=${status.claudeIsAssistant} screenOn=${status.screenOn} " +
-                "locked=${status.locked} secure=${status.securelyLocked} overlay=${status.canWakeFromBackground} car=${CarState.connected}"
+                "locked=${status.locked} secure=${status.securelyLocked} overlay=${status.canWakeFromBackground} car=${CarState.connected} " +
+                "helper=${ResumeHelperService.instance != null} language=${Locale.getDefault().language}"
         )
         if (!status.installed) {
             WakeReporter.report(WakeState.NOT_INSTALLED)

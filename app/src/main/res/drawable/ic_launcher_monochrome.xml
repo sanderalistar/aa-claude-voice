@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon in one colour, for themed icons: the disc is left out so the microphone stays visible. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M51.40,33.00L52.10,22.50A1.90,1.90 0 0 1 55.90,22.50L56.60,33.00ZM62.25,34.51L66.60,28.37A1.90,1.90 0 0 1 69.90,30.27L66.75,37.11ZM70.89,41.25L79.90,36.85A1.90,1.90 0 0 1 81.80,40.15L73.49,45.75ZM75.00,51.40L82.00,52.10A1.90,1.90 0 0 1 82.00,55.90L75.00,56.60ZM73.49,62.25L82.23,68.10A1.90,1.90 0 0 1 80.33,71.40L70.89,66.75ZM66.75,70.89L70.15,78.16A1.90,1.90 0 0 1 66.85,80.06L62.25,73.49ZM56.60,75.00L55.90,84.50A1.90,1.90 0 0 1 52.10,84.50L51.40,75.00ZM45.75,73.49L41.40,79.63A1.90,1.90 0 0 1 38.10,77.73L41.25,70.89ZM37.11,66.75L27.67,71.40A1.90,1.90 0 0 1 25.77,68.10L34.51,62.25ZM33.00,56.60L26.00,55.90A1.90,1.90 0 0 1 26.00,52.10L33.00,51.40ZM34.51,45.75L26.20,40.15A1.90,1.90 0 0 1 28.10,36.85L37.11,41.25ZM41.25,37.11L37.85,29.84A1.90,1.90 0 0 1 41.15,27.94L45.75,34.51Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M47.63,45.07a6.37,6.37 0 0 1 12.74,0v9.799999999999999a6.37,6.37 0 0 1 -12.74,0Z" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.7439999999999998"
+        android:strokeLineCap="round"
+        android:pathData="M43.22,52.91a10.78,10.78 0 0 0 21.56,0M54,63.69v4.41M49.1,68.1h9.8" />
+</vector>

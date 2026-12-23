@@ -3,8 +3,8 @@ package ai.langguard.claudeauto.resume
 import java.util.Locale
 
 /**
- * Finds the two things Claude Voice may press on Claude's screen: the "Paused while another app is
- * using audio. Tap to resume." notice, and "unmute". Always by wording, never by position alone.
+ * Finds the one thing Claude Voice may press on Claude's screen: the "Paused while another app is using
+ * audio. Tap to resume." notice. Always by wording, never by position alone.
  *
  * Adapted from Talk to Claude (github.com/joshunrau/talk-to-claude, MIT); see THIRD_PARTY_NOTICES.md.
  */
@@ -14,8 +14,9 @@ class ClaudeScreen(roots: List<ScreenNode>) {
      * @param button the element to press, or null to touch the text instead
      * @param certain it has the notice's close button beside it. Otherwise it could also be a
      *   conversation that mentions the notice.
+     * @param complete it says both that Claude is paused and to tap to resume
      */
-    class Notice(val text: ScreenNode, val button: ScreenNode?, val certain: Boolean)
+    class Notice(val text: ScreenNode, val button: ScreenNode?, val certain: Boolean, val complete: Boolean)
 
     private val all = roots.flatMap { it.all() }
 
@@ -28,15 +29,8 @@ class ClaudeScreen(roots: List<ScreenNode>) {
 
     val notice: Notice? by lazy {
         all.filter { it.width > 0 && it.height > 0 && (isNotice(it.text) || isNotice(it.label)) }
-            .map { Notice(it, buttonFor(it), hasCloseButton(it)) }
+            .map { Notice(it, buttonFor(it), hasCloseButton(it), isComplete(it.text) || isComplete(it.label)) }
             .minWithOrNull(compareBy({ !it.certain }, { it.text.width.toLong() * it.text.height }))
-    }
-
-    /** The control that turns Claude's microphone back on; only there while it's muted. */
-    val unmute: ScreenNode? by lazy {
-        if (!voiceOpen) return@lazy null
-        all.filter { clean(it.label).let { label -> label.startsWith("unmute") && label.length <= MAX_LABEL } }
-            .firstNotNullOfOrNull { node -> node.andParents().take(3).firstOrNull { it.clickable && it.enabled } }
     }
 
     /** A clickable parent counts only if it is about the notice's size: pressing a whole sheet does something else. */
@@ -55,6 +49,8 @@ class ClaudeScreen(roots: List<ScreenNode>) {
             node.left >= text.right && node.right <= card.right && node.centerY in text.top..text.bottom
     }
 
+    private fun isComplete(s: String) = clean(s).let { "tap to resume" in it && "paused" in it }
+
     private fun isNotice(s: String): Boolean {
         val text = clean(s)
         if (text.length > MAX_NOTICE) return false
@@ -64,7 +60,6 @@ class ClaudeScreen(roots: List<ScreenNode>) {
 
     private companion object {
         const val MAX_NOTICE = 100
-        const val MAX_LABEL = 40
         val VOICE_CONTROLS = listOf("audio output", "voice model", "mute", "unmute")
         val whitespace = Regex("\\s+")
 

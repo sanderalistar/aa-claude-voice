@@ -216,16 +216,23 @@ object ClaudeSession {
                 attributes.usage != AudioAttributes.USAGE_GAME
         }
 
-    /** Music or a film is playing (by its content type). Claude's voice wouldn't be labelled so. */
-    fun musicPlaying(context: Context): Boolean =
-        context.getSystemService(AudioManager::class.java).activePlaybackConfigurations.any {
+    /**
+     * Music or a film is playing (by its content type). Claude's voice mode may itself keep a sound open
+     * that is labelled so; that one doesn't count.
+     */
+    fun musicPlaying(context: Context): Boolean = musicSounds(context) > (following?.ownMusic ?: 0)
+
+    private fun musicSounds(context: Context): Int =
+        context.getSystemService(AudioManager::class.java).activePlaybackConfigurations.count {
             val type = it.audioAttributes.contentType
             type == AudioAttributes.CONTENT_TYPE_MUSIC || type == AudioAttributes.CONTENT_TYPE_MOVIE
         }
 
-    /** A media player (music, podcast, video, game) is playing; not navigation or other sounds. */
-    fun mediaPlaying(context: Context): Boolean =
-        context.getSystemService(AudioManager::class.java).activePlaybackConfigurations.any {
+    /** A media player (music, podcast, video, game) is playing; not Claude, navigation or other sounds. */
+    fun mediaPlaying(context: Context): Boolean = mediaSounds(context) > (following?.ownMedia ?: 0)
+
+    private fun mediaSounds(context: Context): Int =
+        context.getSystemService(AudioManager::class.java).activePlaybackConfigurations.count {
             val usage = it.audioAttributes.usage
             usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME
         }
@@ -261,6 +268,24 @@ object ClaudeSession {
         var heardListening = afterFailedEnd
             private set
 
+        /**
+         * Sounds that were there all the while Claude listened. The music was paused before Claude
+         * started, so they are Claude's own: at most one.
+         */
+        var ownMusic = 0
+            private set
+        var ownMedia = 0
+            private set
+        private var ownSoundsKnown = false
+
+        private fun learnOwnSounds() {
+            val music = musicSounds(app).coerceAtMost(1)
+            val media = mediaSounds(app).coerceAtMost(1)
+            ownMusic = if (ownSoundsKnown) minOf(ownMusic, music) else music
+            ownMedia = if (ownSoundsKnown) minOf(ownMedia, media) else media
+            ownSoundsKnown = true
+        }
+
         private var loggedActivity = ""
 
         /** Only changes, so the log shows what Claude and the phone did without filling up. */
@@ -284,7 +309,10 @@ object ClaudeSession {
         private fun step() {
             val live = ClaudeAssistant.liveRecordings(app)
             val recording = Microphones.newSince(live, baseline) > 0
-            if (recording) claudeRecordings += live - baseline.toSet()
+            if (recording) {
+                claudeRecordings += live - baseline.toSet()
+                learnOwnSounds()
+            }
             // During a phone call Android silences Claude's microphone without closing it: the
             // conversation is on hold, not over. (Without a call, a silenced microphone is just closed to us.)
             val onHold = !recording && ClaudeAssistant.anyCall(app) && ClaudeAssistant.allRecordings(app).any { it in claudeRecordings }

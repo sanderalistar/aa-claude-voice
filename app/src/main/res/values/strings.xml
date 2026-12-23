@@ -127,9 +127,9 @@
     <string name="helper_title">If Claude starts paused (optional)</string>
     <string name="helper_label">Claude Voice: resume Claude</string>
     <string name="helper_summary">Presses \"Tap to resume\" in Claude while you drive</string>
-    <string name="helper_description">When Claude pauses because another app uses the audio, this presses \"Tap to resume\" for you, or unmutes Claude as it starts. Only in the car, in a conversation you started with Claude Voice. It looks only at the Claude app, stores nothing it reads and can\'t go online.</string>
-    <string name="helper_intro">In the car, Claude can open with \"Paused while another app is using audio. Tap to resume.\" Claude Voice can press that for you, and unmute Claude as it starts. Turn this on only if you need it.</string>
-    <string name="helper_privacy">This uses Android\'s accessibility access, which is powerful: it lets Claude Voice read Claude\'s screen and press things on it. It looks only at the Claude app, only during a conversation you started in the car. It keeps nothing it reads, and Claude Voice has no internet access.</string>
+    <string name="helper_description">When Claude pauses because another app uses the audio, this presses \"Tap to resume\" for you, and keeps the screen on during the conversation. Only while connected to Android Auto. It looks only at the Claude app, stores no text from it and can\'t go online.</string>
+    <string name="helper_intro">In the car, Claude can open with \"Paused while another app is using audio. Tap to resume.\" Claude Voice can press that for you, and keep the screen on while you talk. Turn this on only if you need it. It only works if the Claude app is in English.</string>
+    <string name="helper_privacy">This uses Android\'s accessibility access, which is powerful: it lets Claude Voice read Claude\'s screen and press things on it. It looks only at the Claude app, and only while you\'re connected to Android Auto. It stores no text from Claude\'s screen, only whether Claude was paused, for the log below. Claude Voice has no internet access.</string>
     <string name="helper_on">On.</string>
     <string name="helper_not_running">Turned on, but Android isn\'t running it. Turn it off and on again.</string>
     <string name="helper_off">Off. Tap Open accessibility settings, find \"Claude Voice: resume Claude\" (often under Downloaded apps) and turn it on. If Android blocks it, open App info for Claude Voice, tap ⋮ → \"Allow restricted settings\", and try again.</string>

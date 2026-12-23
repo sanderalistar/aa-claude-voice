@@ -231,9 +231,9 @@ The steering-wheel play/pause button works while Claude Voice is the car's media
 
 Claude pauses its voice mode when another app uses the audio, and only a press on its screen ("Tap to resume") gets it going again. In the car that can happen just as Claude starts. Claude Voice first waits a moment before starting Claude. If that isn't enough, turn on **Claude Voice: resume Claude** in Android's accessibility settings (the setup screen has a button for it). It is off by default.
 
-It then presses "Tap to resume" for you, and unmutes Claude once if it starts muted. It only looks at the Claude app, only while a conversation you started in the car is going on, never after you or Claude Voice ended it, and not during a call or a spoken direction. After six presses that don't last, it gives up. Music you start mid-conversation wins. It recognizes Claude's English text only.
+It then presses "Tap to resume" for you, and keeps the phone's screen on during the conversation. That also works if you opened Claude with the phone's power button while connected to Android Auto. It doesn't press after you or Claude Voice ended the conversation, after you chose something else in the car, or during a phone call or a spoken direction, and it tries not to during an internet call. After six presses that don't last, it gives up. Music you start mid-conversation wins. It recognizes Claude's English text only.
 
-Accessibility access is powerful. This app keeps nothing it reads from Claude's screen, writes none of it to the log and has no internet permission. The recognition is adapted from [Talk to Claude](https://github.com/joshunrau/talk-to-claude) (MIT, see `THIRD_PARTY_NOTICES.md`).
+Accessibility access is powerful. Android sends this app only the Claude app's events, and it only asks for the content of Claude's own windows. It stores no text from them: the log only says whether Claude was open and paused. The app has no internet permission. The recognition is adapted from [Talk to Claude](https://github.com/joshunrau/talk-to-claude) (MIT, see `THIRD_PARTY_NOTICES.md`).
 
 ## Limitations
 

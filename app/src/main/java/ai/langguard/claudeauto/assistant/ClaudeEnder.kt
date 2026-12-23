@@ -2,6 +2,7 @@ package ai.langguard.claudeauto.assistant
 
 import ai.langguard.claudeauto.ClaudeAutoApp
 import ai.langguard.claudeauto.DiagLog
+import ai.langguard.claudeauto.resume.ClaudeResumer
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -47,7 +48,7 @@ object ClaudeEnder {
     private const val CONFIRM_DELAY_MS = 1_500L
 
     private val main = Handler(Looper.getMainLooper())
-    private var lastEnd = 0L
+    private var lastEnd = Long.MIN_VALUE / 2
     private var nextId = 0
     private var current: Attempt? = null
 
@@ -110,6 +111,8 @@ object ClaudeEnder {
         // An end still under way: this press is part of it, and its result is coming.
         if (current != null) return false
         lastEnd = now
+        // A paused Claude must stay paused from here on.
+        ClaudeResumer.stop()
         DiagLog.add("End: auto=$auto fromCarPause=$fromCarPause forced=$forced leftCar=$leftCar phase=${ClaudeSession.phase.value}")
         // A wake still on its way would otherwise start Claude right after this.
         ClaudeAssistant.cancelPendingWakes()
@@ -226,6 +229,8 @@ object ClaudeEnder {
     }
 
     val isEnding: Boolean get() = current != null
+
+    fun endedWithin(ms: Long): Boolean = SystemClock.elapsedRealtime() - lastEnd < ms
 
     /** Whether the end screen started for [id] should still do its part. */
     fun isCurrent(id: Int): Boolean = current?.id == id
