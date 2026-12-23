@@ -29,7 +29,8 @@ android {
         // Android 10+: showWhenLocked/turnScreenOn, RoleManager and the overlay-permission launch exemption.
         minSdk = 29
         targetSdk = 37
-        versionCode = 4
+        // CI passes a rising number, so each build installs over the previous one.
+        versionCode = providers.environmentVariable("CLAUDE_VOICE_VERSION_CODE").orNull?.toInt() ?: 4
         versionName = "0.3.1"
     }
 

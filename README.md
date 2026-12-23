@@ -215,7 +215,7 @@ session, without taking audio focus or going home. It says "Claude stopped" if t
 "Asked Claude to stop" if it goes on (tap End again once Claude has finished talking).
 ```
 
-**Auto-end** (setup screen, *Ending Claude*): Off, 30 s, **45 s** (default), 1 min or 2 min. Claude Voice ends Claude once Claude has been listening that long since it last spoke or started listening, with nothing playing: Claude finished answering and nobody spoke. Anything voice-like playing on the phone, including Claude speaking or a navigation prompt, restarts the count, and so does Claude opening its microphone for a new turn. Music doesn't count. Auto-end only acts while the phone is connected to Android Auto, so it never cuts you off when you use Claude on the phone.
+**Auto-end** (setup screen, *Ending Claude*): **Off** (default), 30 s, 45 s, 1 min or 2 min. Claude Voice ends Claude once Claude has been listening that long since it last spoke or started listening, with nothing playing: Claude finished answering and nobody spoke. Anything voice-like playing on the phone, including Claude speaking or a navigation prompt, restarts the count, and so does Claude opening its microphone for a new turn. Music doesn't count. Auto-end only acts while the phone is connected to Android Auto, so it never cuts you off when you use Claude on the phone.
 
 If an end doesn't stop Claude ("Claude may still be listening"), Claude Voice keeps following the conversation, so ■ on the player can try again, this time with audio focus. Auto-end doesn't retry.
 

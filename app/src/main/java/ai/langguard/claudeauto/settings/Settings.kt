@@ -46,7 +46,7 @@ class Settings(context: Context) {
     companion object {
         /** Auto-end choices in seconds, 0 = off. */
         val AUTO_END_CHOICES = listOf(0, 30, 45, 60, 120)
-        const val AUTO_END_DEFAULT = 45
+        const val AUTO_END_DEFAULT = 0
 
         private const val KEY_AUTO_END = "auto_end_seconds"
         private const val KEY_HOME_ON_END = "home_on_end"
