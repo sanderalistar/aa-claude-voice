@@ -9,6 +9,11 @@
     <!-- Keeps the setup screen's test countdown running while you lock the phone (a few seconds). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Keep following a conversation started in the car after Android Auto lets go of the app, so it
+         can still be ended (KeepAliveService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <!-- Package visibility (Android 11+): see the Claude app and the intents it handles. -->
     <queries>
         <package android:name="com.anthropic.claude" />
@@ -67,6 +72,15 @@
             android:showWhenLocked="true"
             android:taskAffinity=""
             android:theme="@style/Theme.ClaudeVoice.Invisible" />
+
+        <service
+            android:name=".assistant.KeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Follows a hands-free conversation started in the car, to end it when the drive is over" />
+        </service>
 
         <!-- "Claude Voice" in Android Auto's media section (works sideloaded). -->
         <service

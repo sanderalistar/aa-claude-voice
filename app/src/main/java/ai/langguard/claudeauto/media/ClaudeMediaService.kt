@@ -195,7 +195,9 @@ class ClaudeMediaService : MediaBrowserService() {
     private fun play() {
         if (!mode().offersPlay || !trustedCaller()) return
         val connection = CarState.connection
-        if (autoplayConnection != connection && CarState.connectedWithin(AUTOPLAY_GRACE_MS)) {
+        // The car may also press play before this app has heard that it is connected.
+        val mayBeAutomatic = !CarState.connected || CarState.connectedWithin(AUTOPLAY_GRACE_MS)
+        if (autoplayConnection != connection && mayBeAutomatic && !askPlayAgain) {
             autoplayConnection = connection
             Log.i(TAG, "Setting aside a play right after the car connected (it may be Android Auto's automatic play)")
             askPlayAgain = true

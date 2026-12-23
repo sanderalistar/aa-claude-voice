@@ -140,9 +140,31 @@ class ConversationTrackerTest {
     }
 
     @Test
-    fun followingStopsAfterTheMaximum() {
+    fun soundAloneOnlyKeepsAConversationGoingSoLong() {
         val tracker = ConversationTracker(start, autoEndMs = 0)
-        assertEquals(Event.GONE, tracker.update(start + ConversationTracker.MAX_MS, recording = false, playing = true))
+        tracker.update(start + 1_000, recording = true, playing = false)
+        // Claude is gone and a podcast plays on.
+        val limit = start + 1_000 + ConversationTracker.SOUND_ONLY_MS
+        assertEquals(Event.NONE, tracker.update(limit - 1, recording = false, playing = true))
+        assertEquals(Event.OVER, tracker.update(limit, recording = false, playing = true))
+        assertEquals(Event.RESUMED, tracker.update(limit + 1_000, recording = true, playing = false))
+    }
+
+    @Test
+    fun aLongPhoneCallDoesntCount() {
+        // Also after a stop during the call that couldn't close Claude's microphone.
+        for (heard in listOf(true, false)) {
+            val tracker = ConversationTracker(start, autoEndMs = 60_000, startsHeard = heard)
+            if (!heard) tracker.update(start, recording = true, playing = false)
+            var now = start
+            repeat(1_200) {
+                now += 1_000
+                assertEquals(Event.NONE, tracker.update(now, recording = false, playing = true, paused = true))
+            }
+            assertTrue(tracker.active)
+            assertEquals(Event.NONE, tracker.update(now + 1_000, recording = true, playing = false))
+            assertEquals(Event.AUTO_END, tracker.update(now + 61_000, recording = true, playing = false))
+        }
     }
 
     @Test

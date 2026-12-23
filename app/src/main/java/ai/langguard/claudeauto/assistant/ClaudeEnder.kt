@@ -82,6 +82,9 @@ object ClaudeEnder {
         val leftCar: Boolean,
         /** The conversation being ended, if it was followed. */
         val trace: ClaudeSession.Trace?,
+        /** Claude's microphone was on when the end began. */
+        val listening: Boolean,
+        val again: Boolean,
         val ending: WakeStatus,
     ) {
         var silenced = false
@@ -92,6 +95,7 @@ object ClaudeEnder {
      * the auto-end timer rather than by the driver. [fromCarPause]: the car's pause/stop button.
      * [forced]: "End Claude" was chosen, so take any recording for Claude's, even if we lost track of
      * the conversation. [leftCar]: the phone left the car, so don't start music again.
+     * [again]: the second and last try at that. Returns false if this was ignored as a repeat.
      */
     fun end(
         context: Context,
@@ -99,11 +103,12 @@ object ClaudeEnder {
         fromCarPause: Boolean = false,
         forced: Boolean = false,
         leftCar: Boolean = false,
-    ) {
+        again: Boolean = false,
+    ): Boolean {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastEnd < DEBOUNCE_MS) return
+        if (now - lastEnd < DEBOUNCE_MS) return false
         // An end still under way: this press is part of it, and its result is coming.
-        if (current != null) return
+        if (current != null) return false
         lastEnd = now
         DiagLog.add("End: auto=$auto fromCarPause=$fromCarPause forced=$forced leftCar=$leftCar phase=${ClaudeSession.phase.value}")
         // A wake still on its way would otherwise start Claude right after this.
@@ -120,7 +125,7 @@ object ClaudeEnder {
             if (!leftCar && pausedForWake && (settings.resumeMusicAfterEnd || !settings.pauseMusicFirst) && !ClaudeSession.mediaPlaying(app)) {
                 sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
             }
-            return
+            return true
         }
         val trace = ClaudeSession.trace
         val live = if (forced) ClaudeAssistant.countedRecordings(app) else ClaudeAssistant.liveRecordings(app)
@@ -160,6 +165,8 @@ object ClaudeEnder {
                 forced = forced,
                 leftCar = leftCar,
                 trace = trace,
+                listening = listening,
+                again = again,
                 ending = WakeReporter.report(WakeState.ENDING),
             )
             // Something voice-like is playing but no conversation is known (or one seemed over):
@@ -179,13 +186,17 @@ object ClaudeEnder {
                 forced = forced,
                 leftCar = leftCar,
                 trace = trace,
+                listening = listening,
+                again = again,
                 ending = WakeReporter.report(WakeState.ENDING),
             )
             else -> {
                 WakeReporter.report(WakeState.NOT_RUNNING)
                 // A wake this end cancelled may have paused the music.
                 if (resumeMusic && !ClaudeSession.mediaPlaying(app)) sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
-                return
+                // Claude may only be starting up or thinking.
+                trace?.let { ClaudeSession.watchAfterEnd(app, WakeReporter.status.value, it, endAgain = leftCar && !again) }
+                return true
             }
         }
         current = attempt
@@ -194,6 +205,7 @@ object ClaudeEnder {
         } else {
             silence(app, null, attempt)
         }
+        return true
     }
 
     /** A new wake handed Claude a conversation: an end still under way must not touch it. Returns what that end was ending. */
@@ -202,6 +214,8 @@ object ClaudeEnder {
         current = null
         return interrupted
     }
+
+    val isEnding: Boolean get() = current != null
 
     /** Whether the end screen started for [id] should still do its part. */
     fun isCurrent(id: Int): Boolean = current?.id == id
@@ -273,7 +287,7 @@ object ClaudeEnder {
                 // Our focus stopped the music for good: bring back what the settings say, and any
                 // music that was playing just now.
                 if (current === attempt && (attempt.resumeMusic || attempt.musicPlaying)) {
-                    sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
+                    playMusicAgain(context, attempt)
                 }
             }, HOLD_FOCUS_MS)
         }
@@ -317,7 +331,8 @@ object ClaudeEnder {
             attempt.auto -> WakeState.AUTO_ENDED
             else -> WakeState.ENDED
         }
-        if (!WakeReporter.reportIfCurrent(attempt.ending, state)) return
+        // If another wake is already on its way, its status stays; what is known is still kept for it.
+        WakeReporter.reportIfCurrent(attempt.ending, state)
         if (stillListening) {
             // Keep following, so another try in the car can go further. The music stays owed: the
             // next try takes audio focus again, which would stop it again.
@@ -325,19 +340,29 @@ object ClaudeEnder {
                 context,
                 WakeReporter.status.value,
                 baseline = attempt.baseline ?: emptyList(),
-                claudeRecordings = claudeRecordings,
+                ended = attempt.trace,
                 pausedMusic = attempt.pausedMusic && !attempt.leftCar,
-                autoEnd = !attempt.auto,
-                endWhenBack = attempt.leftCar && onHold,
+                failedAuto = attempt.auto && !attempt.leftCar,
+                endAgain = attempt.leftCar && !attempt.again,
             )
             return
         }
-        attempt.trace?.let { ClaudeSession.watchAfterEnd(context, WakeReporter.status.value, it) }
+        // A microphone that was on has closed: that is the end. One that wasn't on yet, or was off while
+        // Claude spoke, may still come on.
+        if (!attempt.listening) attempt.trace?.let {
+            ClaudeSession.watchAfterEnd(context, WakeReporter.status.value, it, endAgain = attempt.leftCar && !attempt.again)
+        }
         if (!attempt.takesFocus && attempt.resumeMusic && !ClaudeSession.mediaPlaying(context)) {
             // Ended without taking audio focus (the car's pause): the music Claude Voice paused when
             // it woke Claude is still paused.
-            sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
+            playMusicAgain(context, attempt)
         }
+    }
+
+    /** Unless the phone has left the car since: the music would come out of the phone. */
+    private fun playMusicAgain(context: Context, attempt: Attempt) {
+        if (attempt.trace?.startedInCar == true && !CarState.connected) return
+        sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
     }
 
     fun sendMediaKey(context: Context, keyCode: Int) {

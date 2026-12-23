@@ -62,13 +62,14 @@ class WakeActivity : Activity() {
         runNext()
     }
 
-    /** Staying (invisibly) above a secure lock screen for as long as the conversation lasts. */
-    private var holdsLockScreen = false
+    /** Staying (invisibly) for as long as the conversation lasts, or until a lock screen is unlocked. */
+    private var staysUntilOver = false
 
     private val leaveWhenOver = object : Runnable {
         override fun run() {
             val over = ClaudeSession.phase.value == ClaudeSession.Phase.IDLE
-            if (over || !getSystemService(KeyguardManager::class.java).isKeyguardLocked) finish()
+            val unlocked = handedOff != WakeMethod.VOICE_SESSION && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+            if (over || unlocked) finish()
             else main.postDelayed(this, LOCK_CHECK_MS)
         }
     }
@@ -125,7 +126,7 @@ class WakeActivity : Activity() {
         }
         // Losing focus after an assistant hand-off means its UI came up on top of us.
         val method = handedOff
-        if (!hasFocus && !holdsLockScreen && (method == WakeMethod.POWER_BUTTON || method == WakeMethod.SHOW_ASSIST)) {
+        if (!hasFocus && !staysUntilOver && (method == WakeMethod.POWER_BUTTON || method == WakeMethod.SHOW_ASSIST)) {
             finishSoon(LOSE_FOCUS_FINISH_MS)
         }
     }
@@ -192,8 +193,8 @@ class WakeActivity : Activity() {
         }
         sessionPending = false
         ClaudeAssistant.voiceSessionActive = true
-        // The session is tied to this activity: stay (invisibly) until it ends, up to a limit.
-        handOff(WakeMethod.VOICE_SESSION, sessionBaseline, stayMs = SESSION_MAX_STAY_MS)
+        // The session is tied to this activity: stay (invisibly) until it ends.
+        handOff(WakeMethod.VOICE_SESSION, sessionBaseline)
     }
 
     override fun onLocalVoiceInteractionStopped() {
@@ -217,20 +218,22 @@ class WakeActivity : Activity() {
         }
     }
 
-    private fun handOff(method: WakeMethod, baseline: List<Int>, finishNow: Boolean = false, stayMs: Long = MAX_STAY_MS) {
+    private fun handOff(method: WakeMethod, baseline: List<Int>, finishNow: Boolean = false) {
         handedOff = method
         done = true
         main.removeCallbacks(watchdog)
         main.removeCallbacks(focusBudget)
         ClaudeAssistant.reportSent(this, method, baseline)
-        if (securelyLocked && (method == WakeMethod.POWER_BUTTON || method == WakeMethod.SHOW_ASSIST)) {
-            // Leaving brings the lock screen back, and Android then tells the assistant to hide.
-            holdsLockScreen = true
+        if (method == WakeMethod.VOICE_SESSION ||
+            (securelyLocked && (method == WakeMethod.POWER_BUTTON || method == WakeMethod.SHOW_ASSIST))
+        ) {
+            // A voice session is tied to this screen. And leaving brings a secure lock screen back, and Android then tells the assistant to hide.
+            staysUntilOver = true
             main.postDelayed(leaveWhenOver, LOCK_CHECK_MS)
             return
         }
         // An assistant session may close if we leave too early, so stay until it takes focus (or a limit).
-        if (finishNow) finish() else finishSoon(stayMs)
+        if (finishNow) finish() else finishSoon(MAX_STAY_MS)
     }
 
     private fun finishSoon(delayMs: Long) {
@@ -274,7 +277,6 @@ class WakeActivity : Activity() {
         private const val LOSE_FOCUS_FINISH_MS = 500L
         private const val LOCK_CHECK_MS = 1_000L
         private const val MAX_STAY_MS = 5_000L
-        private const val SESSION_MAX_STAY_MS = 120_000L
         private const val FOCUS_BUDGET_MS = 1_500L
     }
 }

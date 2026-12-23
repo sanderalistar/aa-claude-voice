@@ -39,6 +39,11 @@
     <string name="wake_not_running_title">Claude isn\'t running</string>
     <string name="wake_not_running_detail">Nothing to end. Tap Talk to Claude to start.</string>
 
+    <!-- Notification while a conversation started in the car is followed -->
+    <string name="keep_alive_channel">Conversation in the car</string>
+    <string name="keep_alive_title">Claude Voice is following your conversation</string>
+    <string name="keep_alive_detail">So Claude can be ended when you leave the car.</string>
+
     <!-- Car screen -->
     <string name="car_title">Claude</string>
     <string name="car_talk">Talk to Claude</string>
@@ -76,7 +81,7 @@
     <string name="check_overlay_title">Allowed to wake and end Claude from the car</string>
     <string name="check_overlay_ok">\"Display over other apps\" is on.</string>
     <string name="check_overlay_missing">Turn on \"Display over other apps\" for Claude Voice. Android requires it before an app running in the background (as it is while you drive) can bring up another app, or close Claude when you\'re done.</string>
-    <string name="check_overlay_restricted">If the switch is greyed out: open App info, tap ⋮ (top right) → \"Allow restricted settings\", then come back and tap Allow. Android adds this step for apps installed from a file.</string>
+    <string name="check_overlay_restricted">If Android blocks the switch: tap Allow, try the switch once and tap OK on the refusal. Then come back, open App info, tap ⋮ (top right) → \"Allow restricted settings\", and tap Allow again. Android adds this step for apps installed from a file.</string>
     <string name="check_overlay_action">Allow</string>
     <string name="check_overlay_app_info">App info</string>
     <string name="check_unlock_title">Phone stays unlocked in the car</string>

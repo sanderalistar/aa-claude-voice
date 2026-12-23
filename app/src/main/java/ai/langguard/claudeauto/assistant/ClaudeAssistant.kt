@@ -258,7 +258,9 @@ object ClaudeAssistant {
 
     /** The recordings that count as Claude possibly listening: a phone call only puts them on hold. */
     fun countedRecordings(context: Context): List<Int> =
-        if (audioMode(context) == AudioManager.MODE_IN_CALL) allRecordings(context) else liveRecordings(context)
+        if (phoneCall(context)) allRecordings(context) else liveRecordings(context)
+
+    fun phoneCall(context: Context): Boolean = audioMode(context) == AudioManager.MODE_IN_CALL
 
     /** A phone or internet call. (Claude's own voice mode may look like an internet call.) */
     fun anyCall(context: Context): Boolean =

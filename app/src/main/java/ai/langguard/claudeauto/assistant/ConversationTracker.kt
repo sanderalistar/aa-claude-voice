@@ -15,12 +15,14 @@ package ai.langguard.claudeauto.assistant
  *   playing; 0 turns this off.
  * @param dormantMs how long to keep watching once it seems over.
  * @param startsOver start as over, watching only in case Claude listens after all.
+ * @param startsHeard Claude has already been listening in this conversation.
  */
 class ConversationTracker(
-    private val startedAt: Long,
+    private var startedAt: Long,
     private val autoEndMs: Long,
     private val dormantMs: Long = DORMANT_MS,
     startsOver: Boolean = false,
+    startsHeard: Boolean = false,
 ) {
     enum class Event {
         NONE,
@@ -37,7 +39,7 @@ class ConversationTracker(
         /** Still listening, but quiet for [autoEndMs]: time to end it. */
         AUTO_END,
 
-        /** Stop following: over for good, or longer than anything we should follow with the microphone off. */
+        /** Stop following: over for good. */
         GONE,
     }
 
@@ -49,18 +51,31 @@ class ConversationTracker(
     private var lastSoundAt = startedAt
     private var overAt = startedAt
     private var lastRecordingAt = startedAt
+    private var lastUpdateAt = startedAt
     private var wasRecording = false
 
     /** Claude's microphone has been on at least once in this conversation. */
-    private var heardRecording = false
+    private var heardRecording = startsHeard
 
-    fun update(now: Long, recording: Boolean, playing: Boolean): Event {
+    /**
+     * @param paused a phone call has Claude's microphone on hold: nothing can be concluded from
+     *   silence, so the time doesn't count.
+     */
+    fun update(now: Long, recording: Boolean, playing: Boolean, paused: Boolean = false): Event {
+        val elapsed = now - lastUpdateAt
+        lastUpdateAt = now
+        if (paused && !recording) {
+            startedAt += elapsed
+            lastActivityAt += elapsed
+            lastSoundAt += elapsed
+            lastRecordingAt += elapsed
+            overAt += elapsed
+            return Event.NONE
+        }
         // Claude starting to listen begins a turn: the quiet time counts from there.
         val startedListening = recording && !wasRecording
         wasRecording = recording
-        // Counted from the last time Claude listened, so a long conversation is never lost midway.
         if (recording) lastRecordingAt = now
-        if (now - lastRecordingAt >= MAX_MS) return Event.GONE
         if (!active) {
             return when {
                 recording -> {
@@ -80,7 +95,8 @@ class ConversationTracker(
         // Until Claude's microphone has come on, sound doesn't count: it may be the driver's podcast
         // resuming, not Claude, and Claude only gets so long to start listening.
         val over = if (heardRecording) {
-            !recording && !playing && now - lastActivityAt >= OVER_AFTER_MS
+            // Sound alone keeps it going only so long: by then it is a podcast rather than Claude.
+            !recording && (now - lastActivityAt >= OVER_AFTER_MS || now - lastRecordingAt >= SOUND_ONLY_MS)
         } else {
             now - startedAt >= START_GRACE_MS
         }
@@ -110,6 +126,10 @@ class ConversationTracker(
         /** After it seems over, keep watching this long in case Claude was only thinking quietly. */
         const val DORMANT_MS = 3 * 60_000L
 
+        /** The longest answer Claude is expected to speak with its microphone off. */
+        const val SOUND_ONLY_MS = 3 * 60_000L
+
+        /** Longer than any status should stay up; see [WakeReporter]. */
         const val MAX_MS = 2 * 60 * 60_000L
     }
 }

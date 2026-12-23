@@ -32,7 +32,15 @@ object ClaudeSession {
     private const val AFTER_END_WATCH_MS = ConversationTracker.START_GRACE_MS
 
     /** What is known about a followed conversation, for whoever ends or replaces it. */
-    class Trace(val baseline: List<Int>, val claudeRecordings: Set<Int>, val startedInCar: Boolean)
+    class Trace(
+        val baseline: List<Int>,
+        val claudeRecordings: Set<Int>,
+        val startedInCar: Boolean,
+        /** Auto-ends that didn't stop Claude: after a few, stop trying rather than repeat forever. */
+        val autoEndFailures: Int,
+    )
+
+    private const val MAX_AUTO_END_FAILURES = 2
 
     private val main = Handler(Looper.getMainLooper())
     private var following: Follow? = null
@@ -62,10 +70,12 @@ object ClaudeSession {
         _active.value = phase != Phase.IDLE
     }
 
-    val trace: Trace? get() = following?.let { Trace(it.baseline, it.claudeRecordings.toSet(), it.startedInCar) }
+    val trace: Trace? get() = following?.let { Trace(it.baseline, it.claudeRecordings.toSet(), it.startedInCar, it.autoEndFailures) }
+
+    val isFollowing: Boolean get() = following != null
 
     /** Claude never seemed to listen in the followed conversation (which hasn't been ended either). */
-    val neverHeard: Boolean get() = following?.let { !it.heardListening && !it.watchOnly } == true
+    val neverHeard: Boolean get() = _active.value && following?.heardListening == false
 
     /** Microphone recordings from before the followed conversation, or null if none is followed. */
     val baseline: List<Int>? get() = following?.baseline
@@ -98,7 +108,7 @@ object ClaudeSession {
                 // keep only the recordings from before both wakes.
                 baseline = (previous?.baseline ?: interrupted?.baseline)?.let { Microphones.common(it, baseline) } ?: baseline,
                 pausedMusic = previous?.pausedMusic == true || musicAtThisWake,
-                autoEndMs = ClaudeAutoApp.from(context).settings.autoEndSeconds * 1_000L,
+                autoEndMs = autoEndMs(context),
                 afterFailedEnd = false,
                 startedInCar = ClaudeAssistant.wokenInCar || previous?.startedInCar == true,
             ),
@@ -109,18 +119,18 @@ object ClaudeSession {
 
     /**
      * Keeps following after an end that didn't stop Claude, so pause in the car can try again.
-     * Auto-end stays on unless it was what failed ([autoEnd] false), or it would retry forever.
-     * [endWhenBack]: the phone left the car during a phone call; end Claude once the call is over.
+     * [failedAuto]: it was auto-end that failed. [endAgain]: see [Follow.endAgain].
      */
     fun followAfterFailedEnd(
         context: Context,
         reported: WakeStatus,
         baseline: List<Int>,
-        claudeRecordings: Set<Int>,
+        ended: Trace?,
         pausedMusic: Boolean,
-        autoEnd: Boolean,
-        endWhenBack: Boolean,
+        failedAuto: Boolean,
+        endAgain: Boolean,
     ) {
+        val failures = (ended?.autoEndFailures ?: 0) + if (failedAuto) 1 else 0
         start(
             Follow(
                 app = context.applicationContext as Application,
@@ -128,12 +138,12 @@ object ClaudeSession {
                 method = null,
                 baseline = baseline,
                 pausedMusic = pausedMusic,
-                autoEndMs = if (autoEnd) ClaudeAutoApp.from(context).settings.autoEndSeconds * 1_000L else 0,
+                autoEndMs = if (failures < MAX_AUTO_END_FAILURES) autoEndMs(context) else 0,
                 afterFailedEnd = true,
-                // The car asked for that end, or the drive is over: leaving the car should end it.
-                startedInCar = true,
-                claudeRecordings = claudeRecordings.toMutableSet(),
-                endWhenBack = endWhenBack,
+                startedInCar = ended?.startedInCar ?: CarState.connected,
+                claudeRecordings = ended?.claudeRecordings.orEmpty().toMutableSet(),
+                endAgain = endAgain,
+                autoEndFailures = failures,
             ),
             // Its microphone is still on.
             Phase.AWAKE,
@@ -141,7 +151,7 @@ object ClaudeSession {
     }
 
     /** Watches for a moment after an end that seemed to work: the car offers play meanwhile. */
-    fun watchAfterEnd(context: Context, reported: WakeStatus, ended: Trace) {
+    fun watchAfterEnd(context: Context, reported: WakeStatus, ended: Trace, endAgain: Boolean) {
         start(
             Follow(
                 app = context.applicationContext as Application,
@@ -149,18 +159,22 @@ object ClaudeSession {
                 method = null,
                 baseline = ended.baseline,
                 pausedMusic = false,
-                autoEndMs = ClaudeAutoApp.from(context).settings.autoEndSeconds * 1_000L,
+                autoEndMs = autoEndMs(context),
                 afterFailedEnd = false,
                 startedInCar = ended.startedInCar,
+                endAgain = endAgain,
                 watchOnly = true,
             ),
             Phase.IDLE,
         )
     }
 
+    private fun autoEndMs(context: Context) = ClaudeAutoApp.from(context).settings.autoEndSeconds * 1_000L
+
     private fun start(follow: Follow, phase: Phase) {
         following?.let(main::removeCallbacks)
         following = follow
+        if (follow.startedInCar) KeepAliveService.start(follow.app)
         main.post(follow)
         setPhase(phase)
     }
@@ -209,8 +223,10 @@ object ClaudeSession {
         val startedInCar: Boolean,
         /** The recordings taken to be Claude's, to recognise them while a phone call silences them. */
         val claudeRecordings: MutableSet<Int> = mutableSetOf(),
-        val endWhenBack: Boolean = false,
-        val watchOnly: Boolean = false,
+        /** The phone left the car and Claude may not have stopped: end it once more if it listens. */
+        val endAgain: Boolean = false,
+        val autoEndFailures: Int = 0,
+        watchOnly: Boolean = false,
     ) : Runnable {
         private val startedAt = SystemClock.elapsedRealtime()
         private val tracker = ConversationTracker(
@@ -218,6 +234,7 @@ object ClaudeSession {
             autoEndMs,
             dormantMs = if (watchOnly) AFTER_END_WATCH_MS else ConversationTracker.DORMANT_MS,
             startsOver = watchOnly,
+            startsHeard = afterFailedEnd,
         )
 
         /** After a failed end, leave "Claude may still be listening" showing rather than "listening". */
@@ -232,13 +249,12 @@ object ClaudeSession {
             // During a phone call Android silences Claude's microphone without closing it: the
             // conversation is on hold, not over. (Without a call, a silenced microphone is just closed to us.)
             val onHold = !recording && ClaudeAssistant.anyCall(app) && ClaudeAssistant.allRecordings(app).any { it in claudeRecordings }
-            if (endWhenBack && !CarState.connected && live.any { it in claudeRecordings }) {
-                ClaudeEnder.end(app, auto = true, leftCar = true)
-                if (following === this) stop()
-                return
-            }
+            val phoneCall = ClaudeAssistant.phoneCall(app)
+            if (endAgain && recording && !phoneCall && !CarState.connected &&
+                ClaudeEnder.end(app, auto = true, leftCar = true, again = true)
+            ) return
             // Music doesn't keep a conversation going (pause-music-first may be off).
-            val playing = voicePlaying(app) || onHold
+            val playing = voicePlaying(app)
             if (recording && !heardListening) {
                 heardListening = true
                 DiagLog.add("Microphone on after ${SystemClock.elapsedRealtime() - startedAt} ms")
@@ -251,7 +267,7 @@ object ClaudeSession {
             ) {
                 reported = WakeReporter.report(WakeState.NOT_LISTENING, method)
             }
-            when (tracker.update(SystemClock.elapsedRealtime(), recording, playing)) {
+            when (tracker.update(SystemClock.elapsedRealtime(), recording, playing, paused = phoneCall || onHold)) {
                 ConversationTracker.Event.NONE -> Unit
                 ConversationTracker.Event.OVER -> {
                     // Probably over; keep watching for a while in case Claude was only thinking quietly.
@@ -267,12 +283,8 @@ object ClaudeSession {
                     // Only over our own "over"; anything else showing is newer.
                     if (WakeReporter.status.value === reported) reported = WakeReporter.report(WakeState.LISTENING, method)
                 }
-                ConversationTracker.Event.AUTO_END -> if (CarState.connected) {
-                    ClaudeEnder.end(app, auto = true)
-                    // Normally end() stops following; not if it ignored this as a repeat.
-                    if (following === this) stop()
-                    return
-                }
+                // If the end is ignored as a repeat, the next tick asks again.
+                ConversationTracker.Event.AUTO_END -> if (CarState.connected && ClaudeEnder.end(app, auto = true)) return
                 // Not in the car (setup tests, or the drive is over): never end Claude under the
                 // owner's fingers. Keep following in case the phone connects again.
                 ConversationTracker.Event.GONE -> {
