@@ -35,13 +35,13 @@ You need an Android phone (Android 10 or later) with the [Claude app](https://pl
 
 ### 1. Get the APK
 
-Download the newest `claude-voice-build-N.apk` from this fork's [releases](https://github.com/sanderalistar/aa-claude-voice/releases), or build it yourself (see [Build](#build)).
+Download the newest `claude-voice-X.Y.Z.apk` from this fork's [releases](https://github.com/sanderalistar/aa-claude-voice/releases), or build it yourself (see [Build](#build)).
 
 ### 2. Install it on your phone
 
 **On the phone (simplest)**
 
-1. Open the release page in the phone's browser and tap `claude-voice-build-N.apk` to download it. Open it from the download notification or from **Files → Downloads**.
+1. Open the release page in the phone's browser and tap `claude-voice-X.Y.Z.apk` to download it. Open it from the download notification or from **Files → Downloads**.
 2. If Android says *"For your security, your phone currently isn't allowed to install unknown apps from this source"*, tap **Settings**, turn on **Allow from this source**, go back and tap **Install**.
 3. Google Play Protect may say *"App scan recommended"* or *"Send app for security check"*, because it hasn't seen this app before. Choose **Scan app** (or **Send this time**), then install.
 
@@ -55,7 +55,7 @@ This also skips the "restricted settings" step in 4.
 2. Connect the phone by USB and tap **Allow** on *"Allow USB debugging?"*.
 3. Install [Android platform tools](https://developer.android.com/tools/releases/platform-tools) on the computer and run:
    ```bash
-   adb install -r claude-voice-build-N.apk
+   adb install -r claude-voice-X.Y.Z.apk
    ```
 
 **Updating, or "App not installed"**
@@ -100,7 +100,7 @@ Open **Claude Voice** and go down the checklist:
 
 Then try the two tests on the same screen:
 
-- **How to wake Claude**: tap **Test: wake Claude in 10 seconds**, then lock the screen or go to the home screen. That copies the car, where Claude Voice is in the background when you tap. Answer **Did Claude start listening?**: "Yes, keep this" remembers the method, and "No, skip it" makes automatic mode skip it next time.
+- **How to wake Claude**: tap **Test: wake Claude in 10 seconds**, then go to the home screen and keep the phone unlocked. That copies the car, where Claude Voice is in the background when you tap. Answer **Did Claude start listening?**: "Yes, keep this" remembers the method, and "No, skip it" makes automatic mode skip it next time.
 - **Ending Claude**: tap **Test: end Claude in 20 seconds**, go to the home screen, hold the power button to start Claude, and leave Claude's screen alone until the countdown ends. The result says whether Claude's microphone closed. Pick the auto-end time here too (it only acts in the car).
 
 ### 5. Turn on Android Auto's developer mode and "Unknown sources"

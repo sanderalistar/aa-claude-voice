@@ -61,7 +61,7 @@ class ClaudeMediaService : MediaBrowserService() {
     }
 
     private val endArt: Bitmap by lazy {
-        ContextCompat.getDrawable(this, R.drawable.ic_end)!!.toBitmap(ART_SIZE, ART_SIZE)
+        ContextCompat.getDrawable(this, R.drawable.ic_end_art)!!.toBitmap(ART_SIZE, ART_SIZE)
     }
 
     override fun onCreate() {
@@ -234,7 +234,7 @@ class ClaudeMediaService : MediaBrowserService() {
             else -> reported
         }
         val detail = when {
-            mode.offersStop -> WakeMessages.detail(this, status) + " " + getString(R.string.media_stop_to_end)
+            mode.offersStop && status.state != WakeState.END_NEEDS_PERMISSION -> WakeMessages.detail(this, status) + " " + getString(R.string.media_stop_to_end)
             mode == PlayerMode.READY && askPlayAgain -> getString(R.string.media_play_again)
             // After an end or a cancel, the player's own way to start again is play.
             mode == PlayerMode.READY && status.state in SHOWS_PLAY_HINT -> getString(R.string.media_idle_play)
@@ -278,6 +278,8 @@ class ClaudeMediaService : MediaBrowserService() {
     override fun onDestroy() {
         scope.cancel()
         session.release()
+        // Android Auto letting go of the player may mean the phone has left the car.
+        CarState.recheck()
         super.onDestroy()
     }
 

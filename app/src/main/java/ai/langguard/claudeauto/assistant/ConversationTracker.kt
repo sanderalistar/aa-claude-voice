@@ -13,8 +13,15 @@ package ai.langguard.claudeauto.assistant
  *
  * @param autoEndMs end the conversation once Claude has been listening this long with nothing
  *   playing; 0 turns this off.
+ * @param dormantMs how long to keep watching once it seems over.
+ * @param startsOver start as over, watching only in case Claude listens after all.
  */
-class ConversationTracker(private val startedAt: Long, private val autoEndMs: Long) {
+class ConversationTracker(
+    private val startedAt: Long,
+    private val autoEndMs: Long,
+    private val dormantMs: Long = DORMANT_MS,
+    startsOver: Boolean = false,
+) {
     enum class Event {
         NONE,
 
@@ -35,12 +42,13 @@ class ConversationTracker(private val startedAt: Long, private val autoEndMs: Lo
     }
 
     /** False between [Event.OVER] and [Event.RESUMED]. */
-    var active = true
+    var active = !startsOver
         private set
 
     private var lastActivityAt = startedAt
     private var lastSoundAt = startedAt
-    private var overAt = 0L
+    private var overAt = startedAt
+    private var lastRecordingAt = startedAt
     private var wasRecording = false
 
     /** Claude's microphone has been on at least once in this conversation. */
@@ -50,8 +58,9 @@ class ConversationTracker(private val startedAt: Long, private val autoEndMs: Lo
         // Claude starting to listen begins a turn: the quiet time counts from there.
         val startedListening = recording && !wasRecording
         wasRecording = recording
-        // Never lose track of a microphone that is still on: it must stay possible to end it.
-        if (now - startedAt >= MAX_MS && !recording) return Event.GONE
+        // Counted from the last time Claude listened, so a long conversation is never lost midway.
+        if (recording) lastRecordingAt = now
+        if (now - lastRecordingAt >= MAX_MS) return Event.GONE
         if (!active) {
             return when {
                 recording -> {
@@ -61,7 +70,7 @@ class ConversationTracker(private val startedAt: Long, private val autoEndMs: Lo
                     lastSoundAt = now
                     Event.RESUMED
                 }
-                now - overAt >= DORMANT_MS -> Event.GONE
+                now - overAt >= dormantMs -> Event.GONE
                 else -> Event.NONE
             }
         }

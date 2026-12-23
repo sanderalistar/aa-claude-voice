@@ -88,12 +88,13 @@
     <string name="method_auto">Automatic</string>
     <string name="method_auto_detail">Tries the available methods in order, starting with: %1$s.</string>
     <string name="method_auto_none">Nothing available yet. Check the list above.</string>
+    <string name="method_auto_all_failed">Every automatic method was marked as not working. Reset the test results below, or choose a method yourself.</string>
     <string name="method_available">Available on this phone.</string>
     <string name="method_manual_only">Available, but it probably opens a text chat, so automatic mode doesn\'t use it.</string>
     <string name="method_unavailable">Not available on this phone.</string>
     <string name="method_failed">Didn\'t work in a test; automatic mode skips it.</string>
     <string name="method_test_countdown">Waking Claude in %1$d…</string>
-    <string name="method_test_hint">After tapping, lock the screen or go to the home screen. That is what happens in the car: Claude Voice is in the background when you tap it.</string>
+    <string name="method_test_hint">After tapping, go to the home screen and keep the phone unlocked. That is what happens in the car: Claude Voice is in the background when you tap it.</string>
     <string name="method_used">Method: %1$s</string>
     <string name="method_did_it_work">Did Claude start listening?</string>
     <string name="method_yes_keep">Yes, keep this</string>

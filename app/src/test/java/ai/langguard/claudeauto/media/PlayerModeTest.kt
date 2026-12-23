@@ -36,6 +36,15 @@ class PlayerModeTest {
     }
 
     @Test
+    fun playToTryAgainWhenClaudeIsntListening() {
+        for (phase in listOf(Phase.STARTING, Phase.IDLE)) {
+            assertEquals(PlayerMode.READY, PlayerMode.of(WakeState.NOT_LISTENING, phase))
+        }
+        // It listened after all.
+        assertEquals(PlayerMode.AWAKE, PlayerMode.of(WakeState.NOT_LISTENING, Phase.AWAKE))
+    }
+
+    @Test
     fun noButtonWhileEnding() {
         val mode = PlayerMode.of(WakeState.ENDING, Phase.IDLE)
         assertEquals(PlayerMode.ENDING, mode)

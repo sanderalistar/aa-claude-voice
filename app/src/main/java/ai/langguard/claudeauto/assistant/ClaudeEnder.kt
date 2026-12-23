@@ -69,7 +69,7 @@ object ClaudeEnder {
         val goesHome: Boolean,
         /** Recordings from before the conversation; any beyond them is Claude listening. */
         val baseline: List<Int>?,
-        /** The recordings when the end began: live ones, or all of them if [forced]. */
+        /** The recordings when the end began. */
         val recordingsBefore: List<Int>,
         /** Music was playing when Claude was woken. */
         val pausedMusic: Boolean,
@@ -79,6 +79,9 @@ object ClaudeEnder {
         val musicPlaying: Boolean,
         /** "End Claude" was chosen: don't rely on what we believe about the conversation. */
         val forced: Boolean,
+        val leftCar: Boolean,
+        /** The conversation being ended, if it was followed. */
+        val trace: ClaudeSession.Trace?,
         val ending: WakeStatus,
     ) {
         var silenced = false
@@ -114,18 +117,20 @@ object ClaudeEnder {
             // another app's, for Claude.) Bring back music the wake paused, by the same rule.
             WakeReporter.report(WakeState.CANCELLED)
             val pausedForWake = ClaudeAssistant.takePausedMusic()
-            if (pausedForWake && (settings.resumeMusicAfterEnd || !settings.pauseMusicFirst) && !ClaudeSession.mediaPlaying(app)) {
+            if (!leftCar && pausedForWake && (settings.resumeMusicAfterEnd || !settings.pauseMusicFirst) && !ClaudeSession.mediaPlaying(app)) {
                 sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
             }
             return
         }
-        val live = if (forced) ClaudeAssistant.allRecordings(app) else ClaudeAssistant.liveRecordings(app)
+        val trace = ClaudeSession.trace
+        val live = if (forced) ClaudeAssistant.countedRecordings(app) else ClaudeAssistant.liveRecordings(app)
         // Waking Claude again after losing track of it puts its microphone in the baseline.
         val baseline = if (forced) null else ClaudeSession.baseline
         // Not following a conversation (Claude was started some other way, or following ended):
         // any live recording is taken to be Claude's.
         val listening = if (baseline != null) Microphones.newSince(live, baseline) > 0 else live.isNotEmpty()
-        val conversation = listening || ClaudeSession.active.value
+        val conversation = listening || ClaudeSession.active.value ||
+            (forced && ClaudeAssistant.allRecordings(app).isNotEmpty())
         val voice = ClaudeSession.voicePlaying(app)
         val musicPlaying = ClaudeSession.musicPlaying(app)
         // A pause after an end that didn't stop Claude is deliberate: this time take audio focus.
@@ -153,6 +158,8 @@ object ClaudeEnder {
                 resumeMusic = resumeMusic,
                 musicPlaying = musicPlaying,
                 forced = forced,
+                leftCar = leftCar,
+                trace = trace,
                 ending = WakeReporter.report(WakeState.ENDING),
             )
             // Something voice-like is playing but no conversation is known (or one seemed over):
@@ -170,6 +177,8 @@ object ClaudeEnder {
                 resumeMusic = false,
                 musicPlaying = musicPlaying,
                 forced = forced,
+                leftCar = leftCar,
+                trace = trace,
                 ending = WakeReporter.report(WakeState.ENDING),
             )
             else -> {
@@ -187,9 +196,11 @@ object ClaudeEnder {
         }
     }
 
-    /** A new wake handed Claude a conversation: an end still under way must not touch it. */
-    fun cancel() {
+    /** A new wake handed Claude a conversation: an end still under way must not touch it. Returns what that end was ending. */
+    fun cancel(): ClaudeSession.Trace? {
+        val interrupted = current?.trace
         current = null
+        return interrupted
     }
 
     /** Whether the end screen started for [id] should still do its part. */
@@ -285,8 +296,11 @@ object ClaudeEnder {
         current = null
         // The microphone tells whether Claude is still listening; anything playing may be the
         // driver's music rather than Claude.
-        val live = if (attempt.forced) ClaudeAssistant.allRecordings(context) else ClaudeAssistant.liveRecordings(context)
-        val stillListening = if (attempt.baseline != null) {
+        val live = if (attempt.forced) ClaudeAssistant.countedRecordings(context) else ClaudeAssistant.liveRecordings(context)
+        // Silenced by a phone call, but not closed: Claude would listen again after the call.
+        val claudeRecordings = attempt.trace?.claudeRecordings.orEmpty()
+        val onHold = ClaudeAssistant.countedRecordings(context).any { it in claudeRecordings && it !in live }
+        val stillListening = onHold || if (attempt.baseline != null) {
             Microphones.newSince(live, attempt.baseline) > 0
         } else {
             // None of the recordings from before the end has stopped.
@@ -311,9 +325,15 @@ object ClaudeEnder {
                 context,
                 WakeReporter.status.value,
                 baseline = attempt.baseline ?: emptyList(),
-                pausedMusic = attempt.pausedMusic,
+                claudeRecordings = claudeRecordings,
+                pausedMusic = attempt.pausedMusic && !attempt.leftCar,
+                autoEnd = !attempt.auto,
+                endWhenBack = attempt.leftCar && onHold,
             )
-        } else if (!attempt.takesFocus && attempt.resumeMusic && !ClaudeSession.mediaPlaying(context)) {
+            return
+        }
+        attempt.trace?.let { ClaudeSession.watchAfterEnd(context, WakeReporter.status.value, it) }
+        if (!attempt.takesFocus && attempt.resumeMusic && !ClaudeSession.mediaPlaying(context)) {
             // Ended without taking audio focus (the car's pause): the music Claude Voice paused when
             // it woke Claude is still paused.
             sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)

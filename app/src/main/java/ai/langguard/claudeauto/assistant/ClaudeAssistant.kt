@@ -55,6 +55,11 @@ object ClaudeAssistant {
     @Volatile
     var voiceSessionActive = false
 
+    /** The latest wake was asked for in the car (which it may have left before Claude started). */
+    @Volatile
+    var wokenInCar = false
+        private set
+
     data class Status(
         val installed: Boolean,
         val versionName: String?,
@@ -94,6 +99,7 @@ object ClaudeAssistant {
     fun wake(context: Context, ignoreDebounce: Boolean = false) {
         val app = context.applicationContext
         if (!ignoreDebounce && !claimWake()) return
+        wokenInCar = CarState.connected
         val prepared = prepare(app) ?: return
         var plan = prepared.plan
         val status = prepared.status
@@ -250,15 +256,25 @@ object ClaudeAssistant {
     fun allRecordings(context: Context): List<Int> =
         context.getSystemService(AudioManager::class.java).activeRecordingConfigurations.map { it.clientAudioSessionId }
 
+    /** The recordings that count as Claude possibly listening: a phone call only puts them on hold. */
+    fun countedRecordings(context: Context): List<Int> =
+        if (audioMode(context) == AudioManager.MODE_IN_CALL) allRecordings(context) else liveRecordings(context)
+
+    /** A phone or internet call. (Claude's own voice mode may look like an internet call.) */
+    fun anyCall(context: Context): Boolean =
+        audioMode(context).let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }
+
+    private fun audioMode(context: Context) = context.getSystemService(AudioManager::class.java).mode
+
     /**
      * Records the hand-off and follows the conversation from there ([ClaudeSession]). [baseline] is
      * the microphone recordings from just before the hand-off was attempted.
      */
     fun reportSent(context: Context, method: WakeMethod, baseline: List<Int>) {
         // An end still under way (End, then Talk straight away) must leave this conversation alone.
-        ClaudeEnder.cancel()
+        val interrupted = ClaudeEnder.cancel()
         val sent = WakeReporter.report(WakeState.SENT, method)
-        ClaudeSession.follow(context, sent, method, baseline)
+        ClaudeSession.follow(context, sent, method, baseline, interrupted)
     }
 
     private fun available(context: Context, assistant: AssistantInfo): Set<WakeMethod> {

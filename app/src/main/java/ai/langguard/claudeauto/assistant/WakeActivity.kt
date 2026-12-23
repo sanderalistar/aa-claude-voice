@@ -62,6 +62,17 @@ class WakeActivity : Activity() {
         runNext()
     }
 
+    /** Staying (invisibly) above a secure lock screen for as long as the conversation lasts. */
+    private var holdsLockScreen = false
+
+    private val leaveWhenOver = object : Runnable {
+        override fun run() {
+            val over = ClaudeSession.phase.value == ClaudeSession.Phase.IDLE
+            if (over || !getSystemService(KeyguardManager::class.java).isKeyguardLocked) finish()
+            else main.postDelayed(this, LOCK_CHECK_MS)
+        }
+    }
+
     private val finishLater = Runnable { finish() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,7 +125,7 @@ class WakeActivity : Activity() {
         }
         // Losing focus after an assistant hand-off means its UI came up on top of us.
         val method = handedOff
-        if (!hasFocus && (method == WakeMethod.POWER_BUTTON || method == WakeMethod.SHOW_ASSIST)) {
+        if (!hasFocus && !holdsLockScreen && (method == WakeMethod.POWER_BUTTON || method == WakeMethod.SHOW_ASSIST)) {
             finishSoon(LOSE_FOCUS_FINISH_MS)
         }
     }
@@ -212,6 +223,12 @@ class WakeActivity : Activity() {
         main.removeCallbacks(watchdog)
         main.removeCallbacks(focusBudget)
         ClaudeAssistant.reportSent(this, method, baseline)
+        if (securelyLocked && (method == WakeMethod.POWER_BUTTON || method == WakeMethod.SHOW_ASSIST)) {
+            // Leaving brings the lock screen back, and Android then tells the assistant to hide.
+            holdsLockScreen = true
+            main.postDelayed(leaveWhenOver, LOCK_CHECK_MS)
+            return
+        }
         // An assistant session may close if we leave too early, so stay until it takes focus (or a limit).
         if (finishNow) finish() else finishSoon(stayMs)
     }
@@ -255,6 +272,7 @@ class WakeActivity : Activity() {
         private const val SESSION_TIMEOUT_MS = 3_000L
         private const val SHOW_ASSIST_RETRY_MS = 300L
         private const val LOSE_FOCUS_FINISH_MS = 500L
+        private const val LOCK_CHECK_MS = 1_000L
         private const val MAX_STAY_MS = 5_000L
         private const val SESSION_MAX_STAY_MS = 120_000L
         private const val FOCUS_BUDGET_MS = 1_500L

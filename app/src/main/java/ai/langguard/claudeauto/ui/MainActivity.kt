@@ -260,7 +260,7 @@ private fun WakeMethodCard(available: Set<WakeMethod>, settings: Settings, onCha
         MethodRow(
             selected = pinned == null,
             title = stringResource(R.string.method_auto),
-            detail = if (automatic.isEmpty()) stringResource(R.string.method_auto_none)
+            detail = if (automatic.isEmpty()) stringResource(if (failed.isEmpty()) R.string.method_auto_none else R.string.method_auto_all_failed)
             else stringResource(R.string.method_auto_detail, automatic.first().title),
             enabled = true,
             onClick = { pin(null) },
@@ -302,6 +302,8 @@ private fun WakeMethodCard(available: Set<WakeMethod>, settings: Settings, onCha
                 Text(stringResource(R.string.method_did_it_work), style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
+                        failed = failed - tested
+                        settings.failedMethods = failed
                         pin(tested)
                         WakeTest.answered()
                     }) { Text(stringResource(R.string.method_yes_keep)) }

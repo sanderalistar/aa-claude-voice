@@ -5,6 +5,8 @@ import ai.langguard.claudeauto.DiagLog
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import android.os.SystemClock
 import androidx.car.app.connection.CarConnection
 
@@ -20,7 +22,12 @@ object CarState {
      */
     private const val LEFT_CAR_AFTER_MS = 5_000L
 
+    private val RECHECK_MS = longArrayOf(0, 1_500, 3_000)
+
     private val main = Handler(Looper.getMainLooper())
+
+    private var type: LiveData<Int>? = null
+    private var observer: Observer<Int>? = null
 
     @Volatile
     var connected = false
@@ -44,11 +51,14 @@ object CarState {
     fun watch(context: Context) {
         val app = context.applicationContext
         val leftCar = Runnable {
-            if (!connected && ClaudeSession.startedInCar && ClaudeAutoApp.from(app).settings.endOnCarDisconnect) {
-                ClaudeEnder.end(app, auto = true, leftCar = true)
+            // A wake that is still on its way hasn't become a conversation yet; it must not become one now.
+            val waking = WakeReporter.status.value.state == WakeState.WAKING && ClaudeAssistant.wokenInCar
+            if (!connected && (ClaudeSession.startedInCar || waking) && ClaudeAutoApp.from(app).settings.endOnCarDisconnect) {
+                // If Claude's microphone was never told apart from others, take any for Claude's.
+                ClaudeEnder.end(app, auto = true, leftCar = true, forced = !waking && ClaudeSession.neverHeard)
             }
         }
-        CarConnection(app).type.observeForever { type ->
+        val changed = Observer<Int> { type ->
             val now = type != CarConnection.CONNECTION_TYPE_NOT_CONNECTED
             if (now && !connected) {
                 connectedAt = SystemClock.elapsedRealtime()
@@ -61,5 +71,20 @@ object CarState {
             }
             connected = now
         }
+        observer = changed
+        type = CarConnection(app).type.also { it.observeForever(changed) }
+    }
+
+    /**
+     * Asks again now and in the next seconds. Android can hold back the news of a disconnect for
+     * minutes once the car has let go of this app; observing afresh asks the car host directly.
+     */
+    fun recheck() {
+        for (delay in RECHECK_MS) main.postDelayed({
+            val source = type ?: return@postDelayed
+            val changed = observer ?: return@postDelayed
+            source.removeObserver(changed)
+            source.observeForever(changed)
+        }, delay)
     }
 }

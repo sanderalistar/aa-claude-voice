@@ -116,6 +116,30 @@ class ConversationTrackerTest {
     }
 
     @Test
+    fun aLongConversationIsntLostWhenClaudeAnswers() {
+        val tracker = ConversationTracker(start, autoEndMs = 0)
+        val late = start + ConversationTracker.MAX_MS + 60_000
+        assertEquals(Event.NONE, tracker.update(late, recording = true, playing = false))
+        assertEquals(Event.NONE, tracker.update(late + 5_000, recording = false, playing = true))
+    }
+
+    @Test
+    fun afterAnEndClaudeListeningAfterAllIsNoticed() {
+        val tracker = ConversationTracker(start, autoEndMs = 60_000, dormantMs = 30_000, startsOver = true)
+        assertFalse(tracker.active)
+        assertEquals(Event.NONE, tracker.update(start + 5_000, recording = false, playing = true))
+        assertEquals(Event.RESUMED, tracker.update(start + 6_000, recording = true, playing = false))
+        assertEquals(Event.AUTO_END, tracker.update(start + 66_000, recording = true, playing = false))
+    }
+
+    @Test
+    fun afterAnEndThatWorkedWatchingStopsSoon() {
+        val tracker = ConversationTracker(start, autoEndMs = 60_000, dormantMs = 30_000, startsOver = true)
+        assertEquals(Event.NONE, tracker.update(start + 29_000, recording = false, playing = false))
+        assertEquals(Event.GONE, tracker.update(start + 30_000, recording = false, playing = false))
+    }
+
+    @Test
     fun followingStopsAfterTheMaximum() {
         val tracker = ConversationTracker(start, autoEndMs = 0)
         assertEquals(Event.GONE, tracker.update(start + ConversationTracker.MAX_MS, recording = false, playing = true))
