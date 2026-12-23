@@ -33,6 +33,9 @@ object ClaudeResumer {
 
     private const val REOPENED_MS = 3_000L
 
+    /** After a press, recordings that start are Claude's own, even if it is paused again at once. */
+    private const val AFTER_PRESS_MS = 5_000L
+
     /** Music that started this close to a pause is what caused it. */
     private const val MUSIC_STARTED_MS = 2_500L
 
@@ -54,7 +57,7 @@ object ClaudeResumer {
     fun stop() {
         ended = true
         endedAt = SystemClock.elapsedRealtime()
-        windowsAtEnd = ResumeHelperService.instance?.openWindows().orEmpty()
+        windowsAtEnd = ResumeHelperService.instance?.knownWindows().orEmpty()
         running?.close()
         running = null
     }
@@ -70,6 +73,13 @@ object ClaudeResumer {
         run(Watch(context.applicationContext as Application, handedOff = false))
     }
 
+    /** A conversation isn't followed any longer; Claude may have been opened by hand since. */
+    fun followingOver(context: Context) {
+        if (running == null && CarState.connected && ResumeHelperService.instance != null) {
+            run(Watch(context.applicationContext as Application, handedOff = false))
+        }
+    }
+
     private fun run(watch: Watch) {
         running?.close()
         running = watch
@@ -82,7 +92,10 @@ object ClaudeResumer {
         private val policy = ResumePolicy()
         private var paused = false
         private var voiceSeenAt = startedAt
+        private var voiceGoneSince: Long? = null
+        private var pressedAt = Long.MIN_VALUE / 2
         private var logged = ""
+        private var loggedSounds = ""
 
         /** Media sounds that belong to Claude: its voice mode may keep one open that looks like music. */
         private var ownSounds = 0
@@ -111,11 +124,13 @@ object ClaudeResumer {
 
         private fun playing(configs: List<AudioPlaybackConfiguration>) {
             val now = mediaSounds(configs)
-            if (now > sounds) musicStartedAt = SystemClock.elapsedRealtime()
+            // Without a call sound, one media sound may well be Claude's own voice.
+            val certainlyOther = now > 1 || configs.any { it.audioAttributes.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION }
+            if (now > sounds && certainlyOther) musicStartedAt = SystemClock.elapsedRealtime()
             sounds = now
-            DiagLog.add(
-                "Sounds: ${configs.map { "${it.audioAttributes.usage}/${it.audioAttributes.contentType}" }} mode=${audio.mode}"
-            )
+            val all = "${configs.map { "${it.audioAttributes.usage}/${it.audioAttributes.contentType}" }} mode=${audio.mode}"
+            if (all != loggedSounds) DiagLog.add("Sounds: $all")
+            loggedSounds = all
         }
 
         override fun run() {
@@ -130,30 +145,40 @@ object ClaudeResumer {
             }
             val helper = ResumeHelperService.instance
             // A look that can't see Claude says nothing about whether it is paused, so always look again.
-            if (helper != null && CarState.connected) look(helper, now)
+            if (helper != null && CarState.connected) look(helper, now) else helper?.keepScreenOn(false)
             main.postDelayed(this, if (now - startedAt < START_MS || paused) TICK_MS else SLOW_TICK_MS)
         }
 
         private fun look(helper: ResumeHelperService, now: Long) {
             val screen = helper.claudeScreen()
             val live = ClaudeAssistant.liveRecordings(app)
-            val listening = if (handedOff) ClaudeSession.microphoneOn(app) else live.any { it !in recordingsBefore }
+            val listening = if (handedOff) ClaudeSession.microphoneOn(app)
+            else live.any { it !in recordingsBefore } || (live.isNotEmpty() && screen.voiceOpen && screen.notice == null)
             val notice = screen.notice?.takeIf {
-                it.certain || (it.complete && screen.voiceOpen) || (!listening && now - startedAt < START_MS)
+                it.certain || (it.complete && screen.voiceOpen) ||
+                    (!listening && now - startedAt < START_MS && (handedOff || screen.voiceOpen))
             }
-            log(screen, notice, listening)
-            if (screen.voiceOpen || notice != null) voiceSeenAt = now
-            // Voice mode is gone, so if it opens again that is a new conversation.
-            else if (!screen.isEmpty) ended = false
+            if (now - pressedAt < AFTER_PRESS_MS) ownRecordings += live
+            val busy = busy(live)
+            log(screen, notice, listening, busy)
+            if (screen.voiceOpen || notice != null) {
+                voiceSeenAt = now
+                voiceGoneSince = null
+            } else if (!screen.isEmpty && screen.complete) {
+                // Voice mode is really gone, so if it opens again that is a new conversation.
+                val since = voiceGoneSince ?: now.also { voiceGoneSince = now }
+                if (now - since >= REOPENED_MS) ended = false
+            }
             helper.keepScreenOn(!ended && (handedOff || screen.voiceOpen))
             if (screen.isEmpty || ended) return
 
             paused = notice != null
             if (!paused && listening) {
-                ownRecordings += live
+                // With silenced ones: another app's that waits in the background isn't a call either.
+                ownRecordings += ClaudeAssistant.allRecordings(app)
                 ownSounds = if (sounds == 0) 0 else 1
             }
-            when (policy.next(now, paused, listening, music = music(now), busy = busy(live, now))) {
+            when (policy.next(now, paused, listening, music = music(now), busy = busy)) {
                 ResumePolicy.Action.PRESS -> if (notice != null) resume(helper, notice)
                 ResumePolicy.Action.GIVE_UP -> DiagLog.add("Claude keeps getting paused; giving up")
                 ResumePolicy.Action.LEAVE_TO_MUSIC -> DiagLog.add("Music was started; leaving Claude paused")
@@ -168,16 +193,17 @@ object ClaudeResumer {
                 return
             }
             // Every other time touch it instead, in case Claude doesn't react to the press.
+            pressedAt = SystemClock.elapsedRealtime()
             val button = notice.button?.takeIf { policy.presses % 2 == 1 }
             val done = if (button != null) helper.press(button) else helper.touch(notice.text)
             DiagLog.add("Resume ${policy.presses} by ${if (button != null) "press" else "touch"}: $done")
         }
 
         /** Only these fixed facts, never any text from the screen. */
-        private fun log(screen: ClaudeScreen, notice: ClaudeScreen.Notice?, listening: Boolean) {
+        private fun log(screen: ClaudeScreen, notice: ClaudeScreen.Notice?, listening: Boolean, busy: Boolean) {
             val facts = "claude=${!screen.isEmpty} voice=${screen.voiceOpen} notice=${screen.notice != null} " +
                 "accepted=${notice != null} certain=${screen.notice?.certain} button=${screen.notice?.button != null} " +
-                "mic=$listening ended=$ended"
+                "mic=$listening busy=$busy ended=$ended"
             if (facts != logged) DiagLog.add("Claude's screen: $facts")
             logged = facts
         }
@@ -190,7 +216,7 @@ object ClaudeResumer {
                 it.audioAttributes.contentType != AudioAttributes.CONTENT_TYPE_SONIFICATION
         }
 
-        private fun busy(live: List<Int>, now: Long): Boolean {
+        private fun busy(live: List<Int>): Boolean {
             if (ClaudeAssistant.phoneCall(app) || audio.mode == AudioManager.MODE_RINGTONE) return true
             val direction = audio.activePlaybackConfigurations.any {
                 it.audioAttributes.usage == AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE
@@ -198,8 +224,7 @@ object ClaudeResumer {
             if (direction) return true
             // An internet call: the call mode, and a microphone that isn't Claude's. As Claude starts, its
             // own recordings aren't known yet, and its voice mode may look like an internet call itself.
-            val known = ownRecordings.isNotEmpty() || now - startedAt >= START_MS
-            return known && ClaudeAssistant.anyCall(app) && live.any { it !in ownRecordings }
+            return ownRecordings.isNotEmpty() && ClaudeAssistant.anyCall(app) && live.any { it !in ownRecordings }
         }
     }
 }

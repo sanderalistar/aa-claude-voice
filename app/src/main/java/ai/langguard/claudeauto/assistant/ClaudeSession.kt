@@ -342,6 +342,9 @@ object ClaudeSession {
             when (tracker.update(SystemClock.elapsedRealtime(), recording, playing, paused = phoneCall || onHold)) {
                 ConversationTracker.Event.NONE -> Unit
                 ConversationTracker.Event.OVER -> {
+                    // If music comes on from here, it isn't Claude's own sound.
+                    ownMusic = 0
+                    ownMedia = 0
                     // Probably over; keep watching for a while in case Claude was only thinking quietly.
                     setPhase(Phase.IDLE)
                     // If Claude never listened, leave that message up for the driver.
@@ -363,6 +366,7 @@ object ClaudeSession {
                 ConversationTracker.Event.GONE -> {
                     stop()
                     WakeReporter.reportIfCurrent(reported, WakeState.IDLE)
+                    ClaudeResumer.followingOver(app)
                 }
             }
         }

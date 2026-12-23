@@ -8,7 +8,11 @@ import java.util.Locale
  *
  * Adapted from Talk to Claude (github.com/joshunrau/talk-to-claude, MIT); see THIRD_PARTY_NOTICES.md.
  */
-class ClaudeScreen(roots: List<ScreenNode>) {
+class ClaudeScreen(
+    roots: List<ScreenNode>,
+    /** Everything was read: what isn't found isn't there. */
+    val complete: Boolean = true,
+) {
     /**
      * @param text the notice's own text
      * @param button the element to press, or null to touch the text instead

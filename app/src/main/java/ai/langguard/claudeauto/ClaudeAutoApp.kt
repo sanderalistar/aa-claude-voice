@@ -19,7 +19,7 @@ class ClaudeAutoApp : Application() {
         super.onCreate()
         settings = Settings(this)
         DiagLog.open(this)
-        DiagLog.add("Claude Voice started")
+        DiagLog.add("Claude Voice ${BuildConfig.VERSION_NAME} started")
         removeOldVersionData()
         CarState.watch(this)
     }

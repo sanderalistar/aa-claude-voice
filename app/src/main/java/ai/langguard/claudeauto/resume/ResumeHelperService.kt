@@ -32,6 +32,7 @@ class ResumeHelperService : AccessibilityService() {
     /** Claude's windows, known from its own events. No other window's content is ever asked for. */
     private val claudeWindows = mutableSetOf<Int>()
     private var screenOn: View? = null
+    private var loggedCutShort = false
 
     override fun onServiceConnected() {
         instance = this
@@ -60,36 +61,43 @@ class ResumeHelperService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         // Android only sends Claude's events here (see resume_helper.xml); make sure all the same.
         if (event.packageName?.contentEquals(ClaudeAssistant.PACKAGE) != true) return
-        if (event.windowId >= 0) claudeWindows += event.windowId
+        if (event.windowId < 0) return
+        // Not dropped when missing from Android's list: it can lag behind, and a paused Claude may not
+        // send another event. Android doesn't use a number twice, so old ones do no harm.
+        if (claudeWindows.add(event.windowId) && claudeWindows.size > MAX_WINDOWS) claudeWindows.remove(claudeWindows.first())
         ClaudeResumer.screenChanged(this, event.windowId)
     }
 
-    /** Claude's windows as they are now. */
-    fun openWindows(): Set<Int> = claudeWindows.toSet()
+    /** The windows Claude has had, open or not. */
+    fun knownWindows(): Set<Int> = claudeWindows.toSet()
 
     /** Copies what Claude is showing. */
     fun claudeScreen(): ClaudeScreen {
         // Android keeps a copy of the screen that can be seconds old; this empties it.
         if (Build.VERSION.SDK_INT >= 33) clearCache()
         val roots = mutableListOf<ScreenNode>()
+        val copier = Copier()
         try {
-            val copier = Copier()
-            val open = windows
-            claudeWindows.retainAll(open.map { it.id }.toSet())
-            for (window in open) {
+            for (window in windows) {
                 if (window.id !in claudeWindows) continue
                 window.root?.takeIf { it.isClaude }?.let { roots += copier.copy(it, 0) }
             }
         } catch (e: RuntimeException) {
             DiagLog.add("Couldn't read Claude's screen: ${e.javaClass.simpleName}")
         }
-        return ClaudeScreen(roots)
+        if (copier.cutShort && !loggedCutShort) {
+            loggedCutShort = true
+            DiagLog.add("Claude's screen was too much to read in time")
+        }
+        return ClaudeScreen(roots, complete = !copier.cutShort)
     }
 
     private val AccessibilityNodeInfo.isClaude get() = packageName?.contentEquals(ClaudeAssistant.PACKAGE) == true
 
     private class Copier {
         private var left = MAX_NODES
+        var cutShort = false
+            private set
         private val until = SystemClock.elapsedRealtime() + MAX_COPY_MS
 
         fun copy(node: AccessibilityNodeInfo, depth: Int): ScreenNode {
@@ -108,7 +116,10 @@ class ResumeHelperService : AccessibilityService() {
             left--
             if (depth < MAX_DEPTH) {
                 for (i in 0 until node.childCount) {
-                    if (left <= 0 || SystemClock.elapsedRealtime() > until) break
+                    if (left <= 0 || SystemClock.elapsedRealtime() > until) {
+                        cutShort = true
+                        break
+                    }
                     node.getChild(i)?.let { copy.add(copy(it, depth + 1)) }
                 }
             }
@@ -182,7 +193,8 @@ class ResumeHelperService : AccessibilityService() {
 
     companion object {
         /** A slow screen must not hold up ending Claude, which runs on the same thread. */
-        private const val MAX_COPY_MS = 300L
+        private const val MAX_COPY_MS = 1_000L
+        private const val MAX_WINDOWS = 20
         private const val MAX_NODES = 1_500
         private const val MAX_DEPTH = 60
         private const val TAP_MS = 60L
