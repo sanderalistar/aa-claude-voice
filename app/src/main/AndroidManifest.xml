@@ -82,6 +82,20 @@
                 android:value="Follows a hands-free conversation started in the car, to end it when the drive is over" />
         </service>
 
+        <!-- Optional, off until the owner turns it on in Android's accessibility settings. -->
+        <service
+            android:name=".resume.ResumeHelperService"
+            android:exported="false"
+            android:label="@string/helper_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/resume_helper" />
+        </service>
+
         <!-- "Claude Voice" in Android Auto's media section (works sideloaded). -->
         <service
             android:name=".media.ClaudeMediaService"

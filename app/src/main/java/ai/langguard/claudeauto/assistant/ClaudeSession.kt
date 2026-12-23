@@ -2,6 +2,7 @@ package ai.langguard.claudeauto.assistant
 
 import ai.langguard.claudeauto.ClaudeAutoApp
 import ai.langguard.claudeauto.DiagLog
+import ai.langguard.claudeauto.resume.ClaudeResumer
 import android.app.Application
 import android.app.KeyguardManager
 import android.content.Context
@@ -78,6 +79,14 @@ object ClaudeSession {
 
     val isFollowing: Boolean get() = following != null
 
+    /** The conversation was started in the car, and nobody has tried to end it: a paused Claude may be resumed. */
+    val mayResume: Boolean
+        get() = following?.let { it.startedInCar && !it.watchOnly && !it.afterFailedEnd && !it.endAgain } == true
+
+    /** Claude's microphone is on right now, as far as can be told. */
+    fun microphoneOn(context: Context): Boolean =
+        following?.let { Microphones.newSince(ClaudeAssistant.liveRecordings(context), it.baseline) > 0 } == true
+
     /** Claude never seemed to listen in the followed conversation (which hasn't been ended either). */
     val neverHeard: Boolean get() = _active.value && following?.heardListening == false
 
@@ -119,6 +128,7 @@ object ClaudeSession {
             // Talking again while Claude is awake: it still is.
             if (_phase.value == Phase.AWAKE) Phase.AWAKE else Phase.STARTING,
         )
+        if (following?.startedInCar == true) ClaudeResumer.start(context)
     }
 
     /**
@@ -236,7 +246,7 @@ object ClaudeSession {
         val autoEndFailures: Int = 0,
         /** See [Trace.closed]. */
         var closed: Boolean = false,
-        watchOnly: Boolean = false,
+        val watchOnly: Boolean = false,
     ) : Runnable {
         private val startedAt = SystemClock.elapsedRealtime()
         private val tracker = ConversationTracker(

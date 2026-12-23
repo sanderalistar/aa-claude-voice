@@ -2,6 +2,7 @@ package ai.langguard.claudeauto
 
 import ai.langguard.claudeauto.assistant.CarState
 import ai.langguard.claudeauto.assistant.ClaudeAssistant
+import ai.langguard.claudeauto.resume.ResumeHelperService
 import android.content.Context
 import android.os.Build
 import android.util.Log
@@ -14,8 +15,8 @@ import java.util.concurrent.Executors
 /**
  * A short record of what Claude Voice did (wakes, ends, car connections), kept on the phone so a
  * problem in the car can be looked at afterwards without a computer. Nothing is sent anywhere: the
- * owner reads it on the setup screen and chooses whether to share it. Claude Voice can't hear or read
- * conversations, so none of that can be in here.
+ * owner reads it on the setup screen and chooses whether to share it. Conversations are never in here,
+ * also not when the resume helper looks at Claude's screen: log fixed facts only, no text from it.
  */
 object DiagLog {
     private const val TAG = "DiagLog"
@@ -68,6 +69,7 @@ object DiagLog {
             appendLine("Chosen: ${settings.wakeMethod ?: "automatic"}; failed tests: ${settings.failedMethods.joinToString().ifEmpty { "none" }}")
             appendLine("Display over other apps: ${status.canWakeFromBackground}; auto-end: ${settings.autoEndSeconds} s; end when leaving car: ${settings.endOnCarDisconnect}")
             appendLine("In car now: ${CarState.connected}")
+            appendLine("Resume helper: turned on=${ResumeHelperService.isTurnedOn(context)} running=${ResumeHelperService.instance != null}")
             appendLine()
             if (events.isEmpty()) append("Nothing recorded yet.") else append(events.joinToString("\n"))
         }

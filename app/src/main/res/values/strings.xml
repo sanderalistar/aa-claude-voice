@@ -124,11 +124,22 @@
         <item quantity="other">Test: end Claude in %1$d seconds</item>
     </plurals>
 
+    <string name="helper_title">If Claude starts paused (optional)</string>
+    <string name="helper_label">Claude Voice: resume Claude</string>
+    <string name="helper_summary">Presses \"Tap to resume\" in Claude while you drive</string>
+    <string name="helper_description">When Claude pauses because another app uses the audio, this presses \"Tap to resume\" for you, or unmutes Claude as it starts. Only in the car, in a conversation you started with Claude Voice. It looks only at the Claude app, stores nothing it reads and can\'t go online.</string>
+    <string name="helper_intro">In the car, Claude can open with \"Paused while another app is using audio. Tap to resume.\" Claude Voice can press that for you, and unmute Claude as it starts. Turn this on only if you need it.</string>
+    <string name="helper_privacy">This uses Android\'s accessibility access, which is powerful: it lets Claude Voice read Claude\'s screen and press things on it. It looks only at the Claude app, only during a conversation you started in the car. It keeps nothing it reads, and Claude Voice has no internet access.</string>
+    <string name="helper_on">On.</string>
+    <string name="helper_not_running">Turned on, but Android isn\'t running it. Turn it off and on again.</string>
+    <string name="helper_off">Off. Tap Open accessibility settings, find \"Claude Voice: resume Claude\" (often under Downloaded apps) and turn it on. If Android blocks it, open App info for Claude Voice, tap ⋮ → \"Allow restricted settings\", and try again.</string>
+    <string name="helper_action">Open accessibility settings</string>
+
     <string name="options_title">Options</string>
     <string name="option_pause_music">Pause music before waking Claude</string>
 
     <string name="diag_title">If something goes wrong</string>
-    <string name="diag_intro">Claude Voice keeps a short log on this phone of when it woke or ended Claude, what your phone allowed, and whether a microphone, sound or call was on. It can\'t hear or read your conversations. Nothing is sent unless you share it.</string>
+    <string name="diag_intro">Claude Voice keeps a short log on this phone of when it woke or ended Claude, what your phone allowed, and whether a microphone, sound or call was on. It never contains your conversations. Nothing is sent unless you share it.</string>
     <string name="diag_show">Show log</string>
     <string name="diag_share">Share</string>
     <string name="diag_clear">Clear</string>

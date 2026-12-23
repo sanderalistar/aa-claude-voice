@@ -227,6 +227,14 @@ Ending stops music only to bring it back: if music was playing when the end bega
 
 The steering-wheel play/pause button works while Claude Voice is the car's media app. Android Auto also pauses or stops apps on its own (switching to another media app, the car turning off); those only end Claude while it is being woken or is awake.
 
+## If Claude starts paused (optional helper)
+
+Claude pauses its voice mode when another app uses the audio, and only a press on its screen ("Tap to resume") gets it going again. In the car that can happen just as Claude starts. Claude Voice first waits a moment before starting Claude. If that isn't enough, turn on **Claude Voice: resume Claude** in Android's accessibility settings (the setup screen has a button for it). It is off by default.
+
+It then presses "Tap to resume" for you, and unmutes Claude once if it starts muted. It only looks at the Claude app, only while a conversation you started in the car is going on, never after you or Claude Voice ended it, and not during a call or a spoken direction. After six presses that don't last, it gives up. Music you start mid-conversation wins. It recognizes Claude's English text only.
+
+Accessibility access is powerful. This app keeps nothing it reads from Claude's screen, writes none of it to the log and has no internet permission. The recognition is adapted from [Talk to Claude](https://github.com/joshunrau/talk-to-claude) (MIT, see `THIRD_PARTY_NOTICES.md`).
+
 ## Limitations
 
 - **Gemini in the car:** Google says [Gemini in Android Auto needs Gemini set as your phone's digital assistant](https://support.google.com/gemini/answer/16735982). With Claude as your assistant, "Hey Google", the steering-wheel voice button and voice replies to messages may stop working in the car. You can switch back under Settings → Apps → Default apps.
