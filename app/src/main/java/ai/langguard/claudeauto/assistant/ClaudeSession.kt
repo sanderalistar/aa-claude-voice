@@ -3,11 +3,13 @@ package ai.langguard.claudeauto.assistant
 import ai.langguard.claudeauto.ClaudeAutoApp
 import ai.langguard.claudeauto.DiagLog
 import android.app.Application
+import android.app.KeyguardManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +40,8 @@ object ClaudeSession {
         val startedInCar: Boolean,
         /** Auto-ends that didn't stop Claude: after a few, stop trying rather than repeat forever. */
         val autoEndFailures: Int,
+        /** It was ended, its microphone was seen to close, and it hasn't come on again since. */
+        val closed: Boolean,
     )
 
     private const val MAX_AUTO_END_FAILURES = 2
@@ -70,7 +74,7 @@ object ClaudeSession {
         _active.value = phase != Phase.IDLE
     }
 
-    val trace: Trace? get() = following?.let { Trace(it.baseline, it.claudeRecordings.toSet(), it.startedInCar, it.autoEndFailures) }
+    val trace: Trace? get() = following?.let { Trace(it.baseline, it.claudeRecordings.toSet(), it.startedInCar, it.autoEndFailures, it.closed && !_active.value) }
 
     val isFollowing: Boolean get() = following != null
 
@@ -151,7 +155,7 @@ object ClaudeSession {
     }
 
     /** Watches for a moment after an end that seemed to work: the car offers play meanwhile. */
-    fun watchAfterEnd(context: Context, reported: WakeStatus, ended: Trace, endAgain: Boolean) {
+    fun watchAfterEnd(context: Context, reported: WakeStatus, ended: Trace, endAgain: Boolean, closed: Boolean) {
         start(
             Follow(
                 app = context.applicationContext as Application,
@@ -163,6 +167,7 @@ object ClaudeSession {
                 afterFailedEnd = false,
                 startedInCar = ended.startedInCar,
                 endAgain = endAgain,
+                closed = closed,
                 watchOnly = true,
             ),
             Phase.IDLE,
@@ -224,8 +229,10 @@ object ClaudeSession {
         /** The recordings taken to be Claude's, to recognise them while a phone call silences them. */
         val claudeRecordings: MutableSet<Int> = mutableSetOf(),
         /** The phone left the car and Claude may not have stopped: end it once more if it listens. */
-        val endAgain: Boolean = false,
+        var endAgain: Boolean = false,
         val autoEndFailures: Int = 0,
+        /** See [Trace.closed]. */
+        val closed: Boolean = false,
         watchOnly: Boolean = false,
     ) : Runnable {
         private val startedAt = SystemClock.elapsedRealtime()
@@ -241,8 +248,27 @@ object ClaudeSession {
         var heardListening = afterFailedEnd
             private set
 
+        private var loggedActivity = ""
+
+        /** Only changes, so the log shows what Claude and the phone did without filling up. */
+        private fun logActivity(recording: Boolean, onHold: Boolean, phoneCall: Boolean) {
+            val sounds = app.getSystemService(AudioManager::class.java).activePlaybackConfigurations
+                .map { "${it.audioAttributes.usage}/${it.audioAttributes.contentType}" }.distinct().sorted()
+            val activity = "mic=$recording onHold=$onHold call=$phoneCall playing=$sounds " +
+                "screenOn=${app.getSystemService(PowerManager::class.java).isInteractive} " +
+                "locked=${app.getSystemService(KeyguardManager::class.java).isKeyguardLocked}"
+            if (activity != loggedActivity) DiagLog.add("Now: $activity")
+            loggedActivity = activity
+        }
+
         override fun run() {
             if (following !== this) return
+            step()
+            // Ending (or anything else in this step) may have replaced or stopped this.
+            if (following === this) main.postDelayed(this, TICK_MS)
+        }
+
+        private fun step() {
             val live = ClaudeAssistant.liveRecordings(app)
             val recording = Microphones.newSince(live, baseline) > 0
             if (recording) claudeRecordings += live - baseline.toSet()
@@ -250,6 +276,9 @@ object ClaudeSession {
             // conversation is on hold, not over. (Without a call, a silenced microphone is just closed to us.)
             val onHold = !recording && ClaudeAssistant.anyCall(app) && ClaudeAssistant.allRecordings(app).any { it in claudeRecordings }
             val phoneCall = ClaudeAssistant.phoneCall(app)
+            logActivity(recording, onHold, phoneCall)
+            // Back in the car: the usual rules for leaving it apply again.
+            if (CarState.connected) endAgain = false
             if (endAgain && recording && !phoneCall && !CarState.connected &&
                 ClaudeEnder.end(app, auto = true, leftCar = true, again = true)
             ) return
@@ -265,7 +294,9 @@ object ClaudeSession {
             if (!heardListening && reported.state == WakeState.SENT &&
                 SystemClock.elapsedRealtime() - startedAt >= LISTENING_EXPECTED_MS && WakeReporter.status.value === reported
             ) {
-                reported = WakeReporter.report(WakeState.NOT_LISTENING, method)
+                // Over a PIN lock Claude may be unable to start; trying again wouldn't help.
+                val locked = app.getSystemService(KeyguardManager::class.java).isDeviceLocked
+                reported = WakeReporter.report(if (locked) WakeState.NEEDS_UNLOCK else WakeState.NOT_LISTENING, method)
             }
             when (tracker.update(SystemClock.elapsedRealtime(), recording, playing, paused = phoneCall || onHold)) {
                 ConversationTracker.Event.NONE -> Unit
@@ -273,7 +304,7 @@ object ClaudeSession {
                     // Probably over; keep watching for a while in case Claude was only thinking quietly.
                     setPhase(Phase.IDLE)
                     // If Claude never listened, leave that message up for the driver.
-                    if (reported.state != WakeState.NOT_LISTENING && WakeReporter.reportIfCurrent(reported, WakeState.IDLE)) {
+                    if (!reported.state.isProblem && WakeReporter.reportIfCurrent(reported, WakeState.IDLE)) {
                         reported = WakeReporter.status.value
                     }
                 }
@@ -290,10 +321,8 @@ object ClaudeSession {
                 ConversationTracker.Event.GONE -> {
                     stop()
                     WakeReporter.reportIfCurrent(reported, WakeState.IDLE)
-                    return
                 }
             }
-            main.postDelayed(this, TICK_MS)
         }
     }
 }

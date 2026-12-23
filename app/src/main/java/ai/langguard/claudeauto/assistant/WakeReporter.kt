@@ -128,7 +128,7 @@ object WakeReporter {
             // Normally replaced within seconds; this only rescues a lost update.
             status.state == WakeState.WAKING || status.state == WakeState.ENDING -> 20_000L
             // Until ClaudeSession gives up on this wake, and a little longer for the driver to see it.
-            status.state == WakeState.NOT_LISTENING -> ConversationTracker.START_GRACE_MS
+            status.state == WakeState.NOT_LISTENING || status.state == WakeState.NEEDS_UNLOCK -> ConversationTracker.START_GRACE_MS
             status.state.isProblem -> 15_000L
             status.state == WakeState.ENDED || status.state == WakeState.AUTO_ENDED ||
                 status.state == WakeState.NOT_RUNNING || status.state == WakeState.END_ASKED ||

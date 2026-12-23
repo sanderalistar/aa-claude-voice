@@ -128,7 +128,7 @@
     <string name="option_pause_music">Pause music before waking Claude</string>
 
     <string name="diag_title">If something goes wrong</string>
-    <string name="diag_intro">Claude Voice keeps a short log on this phone of when it woke or ended Claude, and what your phone allowed. It can\'t hear or read your conversations. Nothing is sent unless you share it.</string>
+    <string name="diag_intro">Claude Voice keeps a short log on this phone of when it woke or ended Claude, what your phone allowed, and whether a microphone, sound or call was on. It can\'t hear or read your conversations. Nothing is sent unless you share it.</string>
     <string name="diag_show">Show log</string>
     <string name="diag_share">Share</string>
     <string name="diag_clear">Clear</string>

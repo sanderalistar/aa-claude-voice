@@ -35,7 +35,7 @@ enum class PlayerMode {
             state == WakeState.ENDING -> ENDING
             phase == ClaudeSession.Phase.AWAKE -> AWAKE
             // Nothing to stop as far as we can tell: let the driver try again straight away.
-            state == WakeState.NOT_LISTENING -> READY
+            state == WakeState.NOT_LISTENING || state == WakeState.NEEDS_UNLOCK -> READY
             phase == ClaudeSession.Phase.STARTING || state == WakeState.WAKING -> STARTING
             state.isSetupProblem -> SETUP_PROBLEM
             else -> READY

@@ -155,7 +155,9 @@ object ClaudeEnder {
                 quiet = false,
                 // Auto-end with the driver's music playing: that app has taken audio focus from
                 // Claude already, and taking it again would only stop the music.
-                takesFocus = (!fromCarPause || retry) && !(auto && musicPlaying),
+                // The last try does, if that wasn't enough.
+                takesFocus = (!fromCarPause || retry) &&
+                    !(auto && musicPlaying && !again && (trace?.autoEndFailures ?: 0) == 0),
                 goesHome = settings.homeOnEnd,
                 baseline = baseline,
                 recordingsBefore = live,
@@ -194,11 +196,17 @@ object ClaudeEnder {
                 WakeReporter.report(WakeState.NOT_RUNNING)
                 // A wake this end cancelled may have paused the music.
                 if (resumeMusic && !ClaudeSession.mediaPlaying(app)) sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
-                // Claude may only be starting up or thinking.
-                trace?.let { ClaudeSession.watchAfterEnd(app, WakeReporter.status.value, it, endAgain = leftCar && !again) }
+                // Claude may only be starting up or thinking. But if it was already ended before the phone
+                // left the car, the owner may well open it on the phone now: leave that alone.
+                if (trace != null && !(leftCar && trace.closed)) {
+                    ClaudeSession.watchAfterEnd(
+                        app, WakeReporter.status.value, trace, endAgain = leftCar && !again, closed = trace.closed,
+                    )
+                }
                 return true
             }
         }
+        DiagLog.add("Ending: mics=${live.size} heard=$listening focus=${attempt.takesFocus} quiet=${attempt.quiet}")
         current = attempt
         if (SystemSettings.canDrawOverlays(app) && startEndScreen(app, attempt.id)) {
             main.postDelayed({ silence(app, null, attempt) }, SCREEN_TIMEOUT_MS)
@@ -232,6 +240,7 @@ object ClaudeEnder {
             true
         } catch (e: RuntimeException) {
             Log.w(TAG, "Couldn't start the end screen", e)
+            DiagLog.add("End screen refused: $e")
             false
         }
     }
@@ -246,6 +255,7 @@ object ClaudeEnder {
     private fun silence(context: Context, screen: Activity?, attempt: Attempt) {
         if (current !== attempt || attempt.silenced) return
         attempt.silenced = true
+        if (screen == null) DiagLog.add("End screen didn't run; ending without it")
         val app = context.applicationContext
         if (attempt.takesFocus) takeAudioFocus(app, attempt, retry = screen != null)
         if (attempt.goesHome) goHome(screen ?: app, fromScreen = screen != null)
@@ -275,12 +285,14 @@ object ClaudeEnder {
                 audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Audio focus request failed", e)
+                DiagLog.add("Audio focus failed: $e")
                 false
             }
             if (!granted && retriesLeft > 0) {
                 main.postDelayed({ take(retriesLeft - 1) }, FOCUS_RETRY_MS)
                 return
             }
+            DiagLog.add("Audio focus granted: $granted")
             if (!granted) Log.i(TAG, "Android didn't give Claude Voice audio focus")
             main.postDelayed({
                 if (granted) audio.abandonAudioFocusRequest(request)
@@ -320,6 +332,7 @@ object ClaudeEnder {
             // None of the recordings from before the end has stopped.
             attempt.recordingsBefore.isNotEmpty() && Microphones.newSince(attempt.recordingsBefore, live) == 0
         }
+        DiagLog.add("After end: mics=${live.size} onHold=$onHold stillListening=$stillListening")
         val canClose = SystemSettings.canDrawOverlays(context)
         val state = when {
             stillListening && !canClose -> WakeState.END_NEEDS_PERMISSION
@@ -347,10 +360,13 @@ object ClaudeEnder {
             )
             return
         }
-        // A microphone that was on has closed: that is the end. One that wasn't on yet, or was off while
-        // Claude spoke, may still come on.
-        if (!attempt.listening) attempt.trace?.let {
-            ClaudeSession.watchAfterEnd(context, WakeReporter.status.value, it, endAgain = attempt.leftCar && !attempt.again)
+        // The microphone may only be off because Claude is starting up, thinking or speaking, so watch a
+        // little longer. Not if it was on until the phone left the car: whatever records next is then
+        // most likely the owner's own doing.
+        if (!attempt.listening || !attempt.leftCar) attempt.trace?.let {
+            ClaudeSession.watchAfterEnd(
+                context, WakeReporter.status.value, it, endAgain = attempt.leftCar && !attempt.again, closed = attempt.listening,
+            )
         }
         if (!attempt.takesFocus && attempt.resumeMusic && !ClaudeSession.mediaPlaying(context)) {
             // Ended without taking audio focus (the car's pause): the music Claude Voice paused when

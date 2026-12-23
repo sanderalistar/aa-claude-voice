@@ -22,6 +22,8 @@ object CarState {
      */
     private const val LEFT_CAR_AFTER_MS = 5_000L
 
+    private const val LEFT_CAR_RETRY_MS = 1_000L
+
     private val RECHECK_MS = longArrayOf(0, 1_500, 3_000)
 
     private val main = Handler(Looper.getMainLooper())
@@ -50,14 +52,21 @@ object CarState {
     /** Call once, on the main thread (Application.onCreate). */
     fun watch(context: Context) {
         val app = context.applicationContext
-        val leftCar = Runnable {
+        val leftCar = object : Runnable { override fun run() {
+            if (connected) return
+            // The car's own stop may have started an end; see how that turns out first.
+            if (ClaudeEnder.isEnding) {
+                main.postDelayed(this, LEFT_CAR_RETRY_MS)
+                return
+            }
             // A wake that is still on its way hasn't become a conversation yet; it must not become one now.
             val waking = WakeReporter.status.value.state == WakeState.WAKING && ClaudeAssistant.wokenInCar
-            if (!connected && (ClaudeSession.startedInCar || waking) && ClaudeAutoApp.from(app).settings.endOnCarDisconnect) {
+            if ((ClaudeSession.startedInCar || waking) && ClaudeAutoApp.from(app).settings.endOnCarDisconnect) {
                 // If Claude's microphone was never told apart from others, take any for Claude's.
-                ClaudeEnder.end(app, auto = true, leftCar = true, forced = !waking && ClaudeSession.neverHeard)
+                val done = ClaudeEnder.end(app, auto = true, leftCar = true, forced = !waking && ClaudeSession.neverHeard)
+                if (!done) main.postDelayed(this, LEFT_CAR_RETRY_MS)
             }
-        }
+        } }
         val changed = Observer<Int> { type ->
             val now = type != CarConnection.CONNECTION_TYPE_NOT_CONNECTED
             if (now && !connected) {

@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
  */
 object DiagLog {
     private const val TAG = "DiagLog"
-    private const val MAX_LINES = 300
+    private const val MAX_LINES = 600
 
     private val lines = ArrayDeque<String>()
     private val writer = Executors.newSingleThreadExecutor()

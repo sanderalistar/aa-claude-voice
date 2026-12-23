@@ -1,5 +1,6 @@
 package ai.langguard.claudeauto.assistant
 
+import ai.langguard.claudeauto.DiagLog
 import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
@@ -40,6 +41,7 @@ class EndActivity : Activity() {
             stopLocalVoiceInteraction()
         } catch (e: RuntimeException) {
             Log.w(TAG, "Couldn't close the assistant session", e)
+            DiagLog.add("Closing the assistant session failed: $e")
         }
         main.postDelayed(giveUpWaiting, FOCUS_WAIT_MS)
     }

@@ -20,7 +20,7 @@ package ai.langguard.claudeauto.assistant
 class ConversationTracker(
     private var startedAt: Long,
     private val autoEndMs: Long,
-    private val dormantMs: Long = DORMANT_MS,
+    private var dormantMs: Long = DORMANT_MS,
     startsOver: Boolean = false,
     startsHeard: Boolean = false,
 ) {
@@ -50,6 +50,9 @@ class ConversationTracker(
     private var lastActivityAt = startedAt
     private var lastSoundAt = startedAt
     private var overAt = startedAt
+
+    /** As [overAt], but moved along while something plays: Claude may still be answering. */
+    private var quietSinceAt = startedAt
     private var lastRecordingAt = startedAt
     private var lastUpdateAt = startedAt
     private var wasRecording = false
@@ -70,6 +73,7 @@ class ConversationTracker(
             lastSoundAt += elapsed
             lastRecordingAt += elapsed
             overAt += elapsed
+            quietSinceAt += elapsed
             return Event.NONE
         }
         // Claude starting to listen begins a turn: the quiet time counts from there.
@@ -77,15 +81,18 @@ class ConversationTracker(
         wasRecording = recording
         if (recording) lastRecordingAt = now
         if (!active) {
+            if (playing && now - overAt < SOUND_ONLY_MS) quietSinceAt = now
             return when {
                 recording -> {
                     active = true
+                    // A conversation like any other from here on.
+                    dormantMs = DORMANT_MS
                     heardRecording = true
                     lastActivityAt = now
                     lastSoundAt = now
                     Event.RESUMED
                 }
-                now - overAt >= dormantMs -> Event.GONE
+                now - quietSinceAt >= dormantMs -> Event.GONE
                 else -> Event.NONE
             }
         }
@@ -104,6 +111,7 @@ class ConversationTracker(
             over -> {
                 active = false
                 overAt = now
+                quietSinceAt = now
                 Event.OVER
             }
             autoEndMs > 0 && recording && !playing && now - lastSoundAt >= autoEndMs -> Event.AUTO_END

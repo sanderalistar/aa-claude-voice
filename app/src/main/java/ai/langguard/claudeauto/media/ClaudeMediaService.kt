@@ -1,5 +1,6 @@
 package ai.langguard.claudeauto.media
 
+import ai.langguard.claudeauto.DiagLog
 import ai.langguard.claudeauto.R
 import ai.langguard.claudeauto.assistant.CarState
 import ai.langguard.claudeauto.assistant.ClaudeAssistant
@@ -87,6 +88,7 @@ class ClaudeMediaService : MediaBrowserService() {
     override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot? {
         if (!callers.isTrusted(clientPackageName, clientUid)) {
             Log.i(TAG, "Refusing media browser connection from $clientPackageName")
+            DiagLog.add("Refused a connection from $clientPackageName")
             return null
         }
         // System media resumption connects with EXTRA_RECENT and then presses play, which must not
@@ -200,6 +202,7 @@ class ClaudeMediaService : MediaBrowserService() {
         if (autoplayConnection != connection && mayBeAutomatic && !askPlayAgain) {
             autoplayConnection = connection
             Log.i(TAG, "Setting aside a play right after the car connected (it may be Android Auto's automatic play)")
+            DiagLog.add("First play set aside: it may be automatic")
             askPlayAgain = true
             show(shown)
             return
@@ -221,7 +224,10 @@ class ClaudeMediaService : MediaBrowserService() {
     private fun trustedCaller(): Boolean {
         val caller = session.currentControllerInfo
         return callers.isTrusted(caller.packageName, caller.uid).also { trusted ->
-            if (!trusted) Log.i(TAG, "Ignoring a command from ${caller.packageName}")
+            if (!trusted) {
+                Log.i(TAG, "Ignoring a command from ${caller.packageName}")
+                DiagLog.add("Ignored a command from ${caller.packageName}")
+            }
         }
     }
 

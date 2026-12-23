@@ -98,7 +98,10 @@ object ClaudeAssistant {
      */
     fun wake(context: Context, ignoreDebounce: Boolean = false) {
         val app = context.applicationContext
-        if (!ignoreDebounce && !claimWake()) return
+        if (!ignoreDebounce && !claimWake()) {
+            DiagLog.add("Wake ignored: another one was asked for moments ago")
+            return
+        }
         wokenInCar = CarState.connected
         val prepared = prepare(app) ?: return
         var plan = prepared.plan

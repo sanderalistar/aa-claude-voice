@@ -39,6 +39,7 @@ class PlayerModeTest {
     fun playToTryAgainWhenClaudeIsntListening() {
         for (phase in listOf(Phase.STARTING, Phase.IDLE)) {
             assertEquals(PlayerMode.READY, PlayerMode.of(WakeState.NOT_LISTENING, phase))
+            assertEquals(PlayerMode.READY, PlayerMode.of(WakeState.NEEDS_UNLOCK, phase))
         }
         // It listened after all.
         assertEquals(PlayerMode.AWAKE, PlayerMode.of(WakeState.NOT_LISTENING, Phase.AWAKE))

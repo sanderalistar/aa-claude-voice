@@ -140,6 +140,16 @@ class ConversationTrackerTest {
     }
 
     @Test
+    fun afterAnEndClaudeMayFinishALongAnswerFirst() {
+        val tracker = ConversationTracker(start, autoEndMs = 60_000, dormantMs = 30_000, startsOver = true)
+        assertEquals(Event.NONE, tracker.update(start + 60_000, recording = false, playing = true))
+        assertEquals(Event.RESUMED, tracker.update(start + 62_000, recording = true, playing = false))
+        // From here it is a conversation like any other: over after a silence, but not let go so soon.
+        assertEquals(Event.OVER, tracker.update(start + 90_000, recording = false, playing = false))
+        assertEquals(Event.NONE, tracker.update(start + 150_000, recording = false, playing = false))
+    }
+
+    @Test
     fun soundAloneOnlyKeepsAConversationGoingSoLong() {
         val tracker = ConversationTracker(start, autoEndMs = 0)
         tracker.update(start + 1_000, recording = true, playing = false)
