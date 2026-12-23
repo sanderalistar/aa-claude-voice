@@ -75,7 +75,8 @@ object ClaudeResumer {
 
     /** A conversation isn't followed any longer; Claude may have been opened by hand since. */
     fun followingOver(context: Context) {
-        if (running == null && CarState.connected && ResumeHelperService.instance != null) {
+        // The watch of the hand-off may still be there until its next tick; this one takes over.
+        if (running?.handedOff != false && CarState.connected && ResumeHelperService.instance != null) {
             run(Watch(context.applicationContext as Application, handedOff = false))
         }
     }
