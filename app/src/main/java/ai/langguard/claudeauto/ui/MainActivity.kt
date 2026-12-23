@@ -1,6 +1,7 @@
 package ai.langguard.claudeauto.ui
 
 import ai.langguard.claudeauto.ClaudeAutoApp
+import ai.langguard.claudeauto.DiagLog
 import ai.langguard.claudeauto.R
 import ai.langguard.claudeauto.assistant.AssistantMode
 import ai.langguard.claudeauto.assistant.ClaudeAssistant
@@ -112,6 +113,7 @@ private fun SetupScreen() {
             EndCard(settings)
             OptionsCard(settings)
             AndroidAutoCard()
+            DiagnosticsCard()
         }
     }
 }
@@ -268,6 +270,7 @@ private fun WakeMethodCard(available: Set<WakeMethod>, settings: Settings, onCha
             val note = when {
                 !usable -> stringResource(R.string.method_unavailable)
                 method in failed -> stringResource(R.string.method_failed)
+                !method.automatic -> stringResource(R.string.method_manual_only)
                 else -> stringResource(R.string.method_available)
             }
             MethodRow(
@@ -295,7 +298,7 @@ private fun WakeMethodCard(available: Set<WakeMethod>, settings: Settings, onCha
             Text(WakeMessages.title(context, result) + " — " + WakeMessages.detail(context, result), style = MaterialTheme.typography.bodyMedium)
             result.method?.let { Text(stringResource(R.string.method_used, it.title), style = MaterialTheme.typography.bodySmall) }
             val tested = result.method
-            if (tested != null && (result.state == WakeState.SENT || result.state == WakeState.LISTENING)) {
+            if (tested != null && (result.state.isHandedOff || result.state == WakeState.NOT_LISTENING)) {
                 Text(stringResource(R.string.method_did_it_work), style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
@@ -376,6 +379,7 @@ private fun EndCard(settings: Settings) {
         }
         Text(stringResource(R.string.end_auto_detail), style = MaterialTheme.typography.bodySmall)
 
+        Toggle(stringResource(R.string.end_on_disconnect), settings.endOnCarDisconnect) { settings.endOnCarDisconnect = it }
         Toggle(stringResource(R.string.end_home), settings.homeOnEnd) { settings.homeOnEnd = it }
         Toggle(stringResource(R.string.end_resume_music), settings.resumeMusicAfterEnd) { settings.resumeMusicAfterEnd = it }
 
@@ -420,6 +424,33 @@ private fun AndroidAutoCard() {
     Section(stringResource(R.string.aa_title)) {
         listOf(R.string.aa_step_1, R.string.aa_step_2, R.string.aa_step_3, R.string.aa_step_4).forEach {
             Text(stringResource(it), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** The log is shown in full before it can be shared, so the owner sees exactly what they send. */
+@Composable
+private fun DiagnosticsCard() {
+    val context = LocalContext.current
+    var report by remember { mutableStateOf<String?>(null) }
+    Section(stringResource(R.string.diag_title)) {
+        Text(stringResource(R.string.diag_intro), style = MaterialTheme.typography.bodyMedium)
+        val shown = report
+        if (shown == null) {
+            Button(onClick = { report = DiagLog.report(context) }) { Text(stringResource(R.string.diag_show)) }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shown)
+                    context.startActivity(Intent.createChooser(send, null))
+                }) { Text(stringResource(R.string.diag_share)) }
+                OutlinedButton(onClick = {
+                    DiagLog.clear()
+                    report = null
+                }) { Text(stringResource(R.string.diag_clear)) }
+                TextButton(onClick = { report = null }) { Text(stringResource(R.string.diag_hide)) }
+            }
+            Text(shown, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

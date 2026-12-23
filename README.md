@@ -35,13 +35,13 @@ You need an Android phone (Android 10 or later) with the [Claude app](https://pl
 
 ### 1. Get the APK
 
-Download `claude-voice-0.3.1.apk` from the [latest release](https://github.com/JasonKeirstead/aa-claude-voice/releases/latest), or build it yourself (see [Build](#build)).
+Download the newest `claude-voice-build-N.apk` from this fork's [releases](https://github.com/sanderalistar/aa-claude-voice/releases), or build it yourself (see [Build](#build)).
 
 ### 2. Install it on your phone
 
 **On the phone (simplest)**
 
-1. Open the release page in the phone's browser and tap `claude-voice-0.3.1.apk` to download it. Open it from the download notification or from **Files → Downloads**.
+1. Open the release page in the phone's browser and tap `claude-voice-build-N.apk` to download it. Open it from the download notification or from **Files → Downloads**.
 2. If Android says *"For your security, your phone currently isn't allowed to install unknown apps from this source"*, tap **Settings**, turn on **Allow from this source**, go back and tap **Install**.
 3. Google Play Protect may say *"App scan recommended"* or *"Send app for security check"*, because it hasn't seen this app before. Choose **Scan app** (or **Send this time**), then install.
 
@@ -55,7 +55,7 @@ This also skips the "restricted settings" step in 4.
 2. Connect the phone by USB and tap **Allow** on *"Allow USB debugging?"*.
 3. Install [Android platform tools](https://developer.android.com/tools/releases/platform-tools) on the computer and run:
    ```bash
-   adb install -r claude-voice-0.3.1.apk
+   adb install -r claude-voice-build-N.apk
    ```
 
 **Updating, or "App not installed"**
@@ -182,6 +182,8 @@ sees a microphone recording start. Claude's voice reaches the car through Androi
 phone-audio routing.
 ```
 
+Automatic mode only uses the first two of these and *Voice session*. The others are reported to open Claude's text chat, or do nothing, so they only run if you choose them by hand. If no microphone comes on within 8 seconds, the car says *"Claude isn't listening"*. The setup screen's log shows what was tried.
+
 Anthropic doesn't document how other apps can start Claude's voice, so the setup screen shows which of these your phone and Claude version support, lets you test them, and remembers the one that works. Opening the full Claude app is never automatic. It's only available as the car screen's parked-only **Open Claude** button.
 
 After the hand-off, Claude Voice follows the conversation using what Android shows every app: which microphone recordings are running (anonymized, but each has an audio session id) and whether anything is playing. A recording that wasn't there before the hand-off means Claude is listening. After a wake, Claude gets 30 seconds to turn its microphone on, or the wake is taken to have failed. Once Claude has listened, 20 seconds with nothing recording or playing means the conversation is probably over, so the player goes back to ▶. Claude Voice keeps watching for 3 more minutes in case Claude was only thinking quietly, and picks the conversation up again if Claude starts listening.
@@ -215,7 +217,7 @@ session, without taking audio focus or going home. It says "Claude stopped" if t
 "Asked Claude to stop" if it goes on (tap End again once Claude has finished talking).
 ```
 
-**Auto-end** (setup screen, *Ending Claude*): **Off** (default), 30 s, 45 s, 1 min or 2 min. Claude Voice ends Claude once Claude has been listening that long since it last spoke or started listening, with nothing playing: Claude finished answering and nobody spoke. Anything voice-like playing on the phone, including Claude speaking or a navigation prompt, restarts the count, and so does Claude opening its microphone for a new turn. Music doesn't count. Auto-end only acts while the phone is connected to Android Auto, so it never cuts you off when you use Claude on the phone.
+**Auto-end** (setup screen, *Ending Claude*): Off, 30 s, 45 s, **1 min** (default) or 2 min. Claude Voice ends Claude once Claude has been listening that long since it last spoke or started listening, with nothing playing: Claude finished answering and nobody spoke. Anything voice-like playing on the phone, including Claude speaking or a navigation prompt, restarts the count, and so does Claude opening its microphone for a new turn. Music doesn't count. Auto-end only acts while the phone is connected to Android Auto, so it never cuts you off when you use Claude on the phone.
 
 If an end doesn't stop Claude ("Claude may still be listening"), Claude Voice keeps following the conversation, so ■ on the player can try again, this time with audio focus. Auto-end doesn't retry.
 
@@ -236,12 +238,13 @@ The steering-wheel play/pause button works while Claude Voice is the car's media
 - **The media tile shows as "playing" while Claude is awake**, so Android Auto offers its stop button, which can appear on the dashboard's media card too. It never plays audio itself.
 - **Following Claude is a guess from anonymized audio state.** Claude Voice assumes recordings that start after the hand-off are Claude's (Android shows each recording's session id, not its app). If another app starts recording at the same time, "Claude is listening" and "Claude stopped" can be wrong. When Claude Voice isn't following a conversation, End assumes any live recording is Claude's.
 - **Sideloading from 2027:** Google plans to require apps on certified Android phones to come from registered developers, worldwide from 2027. Unregistered apps will then install only through adb, or after a one-time "advanced flow" in Developer options. Installing with adb (step 2) keeps working. See [Android developer verification](https://developer.android.com/developer-verification).
+- **Leaving the car:** a conversation started in the car is ended about 5 seconds after the phone disconnects (setup screen, on by default). A longer dropout of wireless Android Auto counts as leaving.
 - **Play review:** the car-screen version uses the generic `IOT` category, because Android Auto has no category for assistants. That's fine for private installs but unlikely to pass Play review for a public release.
 - **Signing:** without your own key, release builds are signed with the local debug key, which is fine for sideloading on your own phone. To use your own key, set `releaseStoreFile`, `releaseStorePassword`, `releaseKeyAlias` and `releaseKeyPassword` in `local.properties`, or the `CLAUDE_VOICE_*` environment variables. Keep using the same key afterwards, because Android only installs updates signed with the same key.
 
 ## Security
 
-Only trusted callers can use the media tile: the system, preinstalled apps such as Android Auto and the Google app, and Android Auto verified by its signing certificate. Without that check, other apps could borrow Claude Voice's "Display over other apps" permission. The same check applies to every command, including play and stop. The car screen only accepts Android Auto as a host. The wake and end screens aren't exported. The voice-search entry ignores any method list a caller sends and uses your settings instead.
+Only trusted callers can use the media tile: the system, preinstalled apps such as Android Auto and the Google app, and Android Auto verified by its signing certificate. Without that check, other apps could borrow Claude Voice's "Display over other apps" permission. The same check applies to every command, including play and stop. The car screen only accepts Android Auto as a host. The wake and end screens aren't exported, so other apps can't start Claude through Claude Voice.
 
 ## Build
 

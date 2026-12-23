@@ -1,6 +1,7 @@
 package ai.langguard.claudeauto.assistant
 
 import ai.langguard.claudeauto.ClaudeAutoApp
+import ai.langguard.claudeauto.DiagLog
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -68,7 +69,7 @@ object ClaudeEnder {
         val goesHome: Boolean,
         /** Recordings from before the conversation; any beyond them is Claude listening. */
         val baseline: List<Int>?,
-        /** The live recordings when the end began. */
+        /** The recordings when the end began: live ones, or all of them if [forced]. */
         val recordingsBefore: List<Int>,
         /** Music was playing when Claude was woken. */
         val pausedMusic: Boolean,
@@ -76,6 +77,8 @@ object ClaudeEnder {
         val resumeMusic: Boolean,
         /** Music was playing when the end began; taking audio focus would stop it for good. */
         val musicPlaying: Boolean,
+        /** "End Claude" was chosen: don't rely on what we believe about the conversation. */
+        val forced: Boolean,
         val ending: WakeStatus,
     ) {
         var silenced = false
@@ -84,13 +87,22 @@ object ClaudeEnder {
     /**
      * Ends the conversation. Safe to call from the background (the car entries). [auto]: ended by
      * the auto-end timer rather than by the driver. [fromCarPause]: the car's pause/stop button.
+     * [forced]: "End Claude" was chosen, so take any recording for Claude's, even if we lost track of
+     * the conversation. [leftCar]: the phone left the car, so don't start music again.
      */
-    fun end(context: Context, auto: Boolean = false, fromCarPause: Boolean = false) {
+    fun end(
+        context: Context,
+        auto: Boolean = false,
+        fromCarPause: Boolean = false,
+        forced: Boolean = false,
+        leftCar: Boolean = false,
+    ) {
         val now = SystemClock.elapsedRealtime()
         if (now - lastEnd < DEBOUNCE_MS) return
         // An end still under way: this press is part of it, and its result is coming.
         if (current != null) return
         lastEnd = now
+        DiagLog.add("End: auto=$auto fromCarPause=$fromCarPause forced=$forced leftCar=$leftCar phase=${ClaudeSession.phase.value}")
         // A wake still on its way would otherwise start Claude right after this.
         ClaudeAssistant.cancelPendingWakes()
 
@@ -107,8 +119,9 @@ object ClaudeEnder {
             }
             return
         }
-        val live = ClaudeAssistant.liveRecordings(app)
-        val baseline = ClaudeSession.baseline
+        val live = if (forced) ClaudeAssistant.allRecordings(app) else ClaudeAssistant.liveRecordings(app)
+        // Waking Claude again after losing track of it puts its microphone in the baseline.
+        val baseline = if (forced) null else ClaudeSession.baseline
         // Not following a conversation (Claude was started some other way, or following ended):
         // any live recording is taken to be Claude's.
         val listening = if (baseline != null) Microphones.newSince(live, baseline) > 0 else live.isNotEmpty()
@@ -122,7 +135,7 @@ object ClaudeEnder {
         val pausedMusic = ClaudeSession.pausedMusic || pausedForWake
         // Claude Voice paused the music, or (with that option off) Claude took the audio and would
         // have handed it back; taking audio focus for good stops that, so resume it either way.
-        val resumeMusic = pausedMusic && (settings.resumeMusicAfterEnd || !settings.pauseMusicFirst)
+        val resumeMusic = !leftCar && pausedMusic && (settings.resumeMusicAfterEnd || !settings.pauseMusicFirst)
         ClaudeSession.stop()
 
         val attempt = when {
@@ -139,6 +152,7 @@ object ClaudeEnder {
                 pausedMusic = pausedMusic,
                 resumeMusic = resumeMusic,
                 musicPlaying = musicPlaying,
+                forced = forced,
                 ending = WakeReporter.report(WakeState.ENDING),
             )
             // Something voice-like is playing but no conversation is known (or one seemed over):
@@ -155,6 +169,7 @@ object ClaudeEnder {
                 pausedMusic = pausedMusic,
                 resumeMusic = false,
                 musicPlaying = musicPlaying,
+                forced = forced,
                 ending = WakeReporter.report(WakeState.ENDING),
             )
             else -> {
@@ -270,7 +285,7 @@ object ClaudeEnder {
         current = null
         // The microphone tells whether Claude is still listening; anything playing may be the
         // driver's music rather than Claude.
-        val live = ClaudeAssistant.liveRecordings(context)
+        val live = if (attempt.forced) ClaudeAssistant.allRecordings(context) else ClaudeAssistant.liveRecordings(context)
         val stillListening = if (attempt.baseline != null) {
             Microphones.newSince(live, attempt.baseline) > 0
         } else {

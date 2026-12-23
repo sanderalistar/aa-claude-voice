@@ -79,9 +79,10 @@ object WakeTest {
                 WakeReporter.status.filter { it.at >= firedAt }.first { status ->
                     when (kind) {
                         Kind.WAKE -> {
-                            if (status.state == WakeState.SENT) _result.value = status
-                            // Stop at a definite answer; SENT may still turn into LISTENING.
-                            (status.state == WakeState.LISTENING || status.state.isProblem).also { final ->
+                            if (status.state == WakeState.SENT || status.state == WakeState.NOT_LISTENING) _result.value = status
+                            // Stop at a definite answer; SENT and NOT_LISTENING may still turn into LISTENING.
+                            (status.state == WakeState.LISTENING ||
+                                (status.state.isProblem && status.state != WakeState.NOT_LISTENING)).also { final ->
                                 if (final) _result.value = status
                             }
                         }

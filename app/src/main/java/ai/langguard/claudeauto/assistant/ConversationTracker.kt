@@ -30,7 +30,7 @@ class ConversationTracker(private val startedAt: Long, private val autoEndMs: Lo
         /** Still listening, but quiet for [autoEndMs]: time to end it. */
         AUTO_END,
 
-        /** Stop following: over for good, or longer than anything we should follow. */
+        /** Stop following: over for good, or longer than anything we should follow with the microphone off. */
         GONE,
     }
 
@@ -50,7 +50,8 @@ class ConversationTracker(private val startedAt: Long, private val autoEndMs: Lo
         // Claude starting to listen begins a turn: the quiet time counts from there.
         val startedListening = recording && !wasRecording
         wasRecording = recording
-        if (now - startedAt >= MAX_MS) return Event.GONE
+        // Never lose track of a microphone that is still on: it must stay possible to end it.
+        if (now - startedAt >= MAX_MS && !recording) return Event.GONE
         if (!active) {
             return when {
                 recording -> {

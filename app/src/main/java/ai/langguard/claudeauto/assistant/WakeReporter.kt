@@ -1,5 +1,6 @@
 package ai.langguard.claudeauto.assistant
 
+import ai.langguard.claudeauto.DiagLog
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -20,6 +21,12 @@ enum class WakeState {
 
     /** A microphone recording started right after the hand-off: Claude is listening. */
     LISTENING,
+
+    /**
+     * Claude was asked to start, but no microphone came on in time: Android dropped the request, or
+     * Claude opened without listening. It may still be slow, so Claude Voice keeps watching.
+     */
+    NOT_LISTENING,
 
     /** The phone is securely locked and Claude can't show over the lock screen. */
     NEEDS_UNLOCK,
@@ -66,7 +73,8 @@ enum class WakeState {
     val isSetupProblem: Boolean
         get() = this == NEEDS_PERMISSION || this == NOT_ASSISTANT || this == NOT_INSTALLED || this == END_NEEDS_PERMISSION
 
-    val isProblem: Boolean get() = isSetupProblem || this == NEEDS_UNLOCK || this == FAILED || this == END_FAILED
+    val isProblem: Boolean get() = isSetupProblem || this == NEEDS_UNLOCK || this == FAILED || this == END_FAILED ||
+            this == NOT_LISTENING
 
     /** Claude was handed the conversation (whether or not we've seen it listening yet). */
     val isHandedOff: Boolean get() = this == SENT || this == LISTENING
@@ -102,6 +110,7 @@ object WakeReporter {
     fun report(state: WakeState, method: WakeMethod? = null): WakeStatus {
         val status = WakeStatus(state, method)
         _status.value = status
+        DiagLog.add("Status: $state" + (method?.let { " ($it)" } ?: ""))
         settleAfter(status)
         return status
     }
@@ -118,6 +127,8 @@ object WakeReporter {
             status.state == WakeState.IDLE -> return
             // Normally replaced within seconds; this only rescues a lost update.
             status.state == WakeState.WAKING || status.state == WakeState.ENDING -> 20_000L
+            // Until ClaudeSession gives up on this wake, and a little longer for the driver to see it.
+            status.state == WakeState.NOT_LISTENING -> ConversationTracker.START_GRACE_MS
             status.state.isProblem -> 15_000L
             status.state == WakeState.ENDED || status.state == WakeState.AUTO_ENDED ||
                 status.state == WakeState.NOT_RUNNING || status.state == WakeState.END_ASKED ||

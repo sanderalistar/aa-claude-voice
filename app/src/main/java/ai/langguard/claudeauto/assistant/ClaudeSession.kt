@@ -1,6 +1,7 @@
 package ai.langguard.claudeauto.assistant
 
 import ai.langguard.claudeauto.ClaudeAutoApp
+import ai.langguard.claudeauto.DiagLog
 import android.app.Application
 import android.content.Context
 import android.media.AudioAttributes
@@ -20,6 +21,9 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object ClaudeSession {
     private const val TICK_MS = 1_000L
+
+    /** Claude normally listens within a few seconds; after this, tell the driver it isn't. */
+    private const val LISTENING_EXPECTED_MS = 8_000L
 
     private val main = Handler(Looper.getMainLooper())
     private var following: Follow? = null
@@ -55,6 +59,9 @@ object ClaudeSession {
     /** Music was playing when Claude was woken for the followed conversation. */
     val pausedMusic: Boolean get() = following?.pausedMusic == true
 
+    /** The followed conversation (even one that seems over) was started in the car. */
+    val startedInCar: Boolean get() = following?.startedInCar == true
+
     /** An end didn't stop Claude and we're still following: another pause in the car means "end, harder". */
     val afterFailedEnd: Boolean get() = following?.afterFailedEnd == true
 
@@ -78,6 +85,7 @@ object ClaudeSession {
                 pausedMusic = previous?.pausedMusic == true || musicAtThisWake,
                 autoEndMs = ClaudeAutoApp.from(context).settings.autoEndSeconds * 1_000L,
                 afterFailedEnd = false,
+                startedInCar = CarState.connected,
             ),
             // Talking again while Claude is awake: it still is.
             if (_phase.value == Phase.AWAKE) Phase.AWAKE else Phase.STARTING,
@@ -98,6 +106,8 @@ object ClaudeSession {
                 pausedMusic = pausedMusic,
                 autoEndMs = 0,
                 afterFailedEnd = true,
+                // The car asked for that end, or the drive is over: leaving the car should end it.
+                startedInCar = true,
             ),
             // Its microphone is still on.
             Phase.AWAKE,
@@ -152,29 +162,48 @@ object ClaudeSession {
         val pausedMusic: Boolean,
         autoEndMs: Long,
         val afterFailedEnd: Boolean,
+        val startedInCar: Boolean,
     ) : Runnable {
-        private val tracker = ConversationTracker(SystemClock.elapsedRealtime(), autoEndMs)
+        private val startedAt = SystemClock.elapsedRealtime()
+        private val tracker = ConversationTracker(startedAt, autoEndMs)
+
+        /** The recordings taken to be Claude's, to recognise them while a phone call silences them. */
+        private val claudeRecordings = mutableSetOf<Int>()
 
         /** After a failed end, leave "Claude may still be listening" showing rather than "listening". */
         private var heardListening = afterFailedEnd
 
         override fun run() {
             if (following !== this) return
-            val recording = Microphones.newSince(ClaudeAssistant.liveRecordings(app), baseline) > 0
+            val live = ClaudeAssistant.liveRecordings(app)
+            val recording = Microphones.newSince(live, baseline) > 0
+            if (recording) claudeRecordings += live - baseline.toSet()
+            // During a phone call Android silences Claude's microphone without closing it: the
+            // conversation is on hold, not over.
+            val onHold = !recording && ClaudeAssistant.allRecordings(app).any { it in claudeRecordings }
             // Music doesn't keep a conversation going (pause-music-first may be off).
-            val playing = voicePlaying(app)
+            val playing = voicePlaying(app) || onHold
             if (recording && !heardListening) {
                 heardListening = true
+                DiagLog.add("Microphone on after ${SystemClock.elapsedRealtime() - startedAt} ms")
                 if (tracker.active) setPhase(Phase.AWAKE)
                 // Only if nothing newer (another wake, an error) was reported meanwhile.
                 if (WakeReporter.status.value === reported) reported = WakeReporter.report(WakeState.LISTENING, method)
+            }
+            if (!heardListening && reported.state == WakeState.SENT &&
+                SystemClock.elapsedRealtime() - startedAt >= LISTENING_EXPECTED_MS && WakeReporter.status.value === reported
+            ) {
+                reported = WakeReporter.report(WakeState.NOT_LISTENING, method)
             }
             when (tracker.update(SystemClock.elapsedRealtime(), recording, playing)) {
                 ConversationTracker.Event.NONE -> Unit
                 ConversationTracker.Event.OVER -> {
                     // Probably over; keep watching for a while in case Claude was only thinking quietly.
                     setPhase(Phase.IDLE)
-                    if (WakeReporter.reportIfCurrent(reported, WakeState.IDLE)) reported = WakeReporter.status.value
+                    // If Claude never listened, leave that message up for the driver.
+                    if (reported.state != WakeState.NOT_LISTENING && WakeReporter.reportIfCurrent(reported, WakeState.IDLE)) {
+                        reported = WakeReporter.status.value
+                    }
                 }
                 ConversationTracker.Event.RESUMED -> {
                     // Resumed only on a recording: Claude is listening again.

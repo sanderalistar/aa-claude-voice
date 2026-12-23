@@ -118,6 +118,13 @@ class ConversationTrackerTest {
     @Test
     fun followingStopsAfterTheMaximum() {
         val tracker = ConversationTracker(start, autoEndMs = 0)
-        assertEquals(Event.GONE, tracker.update(start + ConversationTracker.MAX_MS, recording = true, playing = true))
+        assertEquals(Event.GONE, tracker.update(start + ConversationTracker.MAX_MS, recording = false, playing = true))
+    }
+
+    @Test
+    fun aMicrophoneThatIsStillOnIsFollowedPastTheMaximum() {
+        val tracker = ConversationTracker(start, autoEndMs = 0)
+        assertEquals(Event.NONE, tracker.update(start + ConversationTracker.MAX_MS, recording = true, playing = false))
+        assertTrue(tracker.active)
     }
 }

@@ -72,19 +72,11 @@ class WakeActivity : Activity() {
             finish()
             return
         }
-        methods = if (intent.component?.className == WakeActivity::class.java.name) {
-            epoch = intent.getIntExtra(EXTRA_EPOCH, ClaudeAssistant.epoch)
-            // The driver pressed End after asking for this wake: don't start Claude now.
-            if (epoch != ClaudeAssistant.epoch) return finishQuietly()
-            intent.getStringArrayExtra(EXTRA_METHODS).orEmpty()
-                .mapNotNull { name -> WakeMethod.entries.firstOrNull { it.name == name } }
-        } else {
-            epoch = ClaudeAssistant.epoch
-            // Launched through the exported voice-search alias: never trust a caller's method list.
-            // A rejected launch must not touch the shared status (it would hide the real result).
-            if (!ClaudeAssistant.claimWake()) return finishQuietly()
-            ClaudeAssistant.prepare(this)?.plan ?: return finishQuietly()
-        }
+        epoch = intent.getIntExtra(EXTRA_EPOCH, ClaudeAssistant.epoch)
+        // The driver pressed End after asking for this wake: don't start Claude now.
+        if (epoch != ClaudeAssistant.epoch) return finishQuietly()
+        methods = intent.getStringArrayExtra(EXTRA_METHODS).orEmpty()
+            .mapNotNull { name -> WakeMethod.entries.firstOrNull { it.name == name } }
         // Check in, so the caller knows Android let this screen start.
         checkIn = WakeReporter.report(WakeState.WAKING)
         main.postDelayed(watchdog, WATCHDOG_MS)
@@ -238,7 +230,7 @@ class WakeActivity : Activity() {
         finish()
     }
 
-    /** Nothing to report: prepare() already said why nothing can be tried, or Claude was ended since. */
+    /** Nothing to report: Claude was ended since. */
     private fun finishQuietly() {
         done = true
         sessionPending = false

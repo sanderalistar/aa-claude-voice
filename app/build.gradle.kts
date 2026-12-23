@@ -31,7 +31,7 @@ android {
         targetSdk = 37
         // CI passes a rising number, so each build installs over the previous one.
         versionCode = providers.environmentVariable("CLAUDE_VOICE_VERSION_CODE").orNull?.toInt() ?: 4
-        versionName = "0.3.1"
+        versionName = "0.4.0"
     }
 
     signingConfigs {

@@ -1,6 +1,7 @@
 package ai.langguard.claudeauto.assistant
 
 import ai.langguard.claudeauto.ClaudeAutoApp
+import ai.langguard.claudeauto.DiagLog
 import android.app.ActivityOptions
 import android.app.KeyguardManager
 import android.app.SearchManager
@@ -117,22 +118,26 @@ object ClaudeAssistant {
     }
 
     /** False if a wake happened moments ago (double taps, duplicate callbacks). */
-    fun claimWake(): Boolean {
+    private fun claimWake(): Boolean {
         val now = SystemClock.elapsedRealtime()
         if (now - lastWake < DEBOUNCE_MS) return false
         lastWake = now
         return true
     }
 
-    class Prepared(val plan: List<WakeMethod>, val status: Status)
+    private class Prepared(val plan: List<WakeMethod>, val status: Status)
 
     /**
      * Works out what to try, reports why not if nothing can be tried, and pauses music if
-     * configured. Shared by [wake] and by voice-search launches of [WakeActivity].
+     * configured.
      */
-    fun prepare(context: Context): Prepared? {
+    private fun prepare(context: Context): Prepared? {
         val app = context.applicationContext
         val status = status(app)
+        DiagLog.add(
+            "Wake: assistant=${status.assistant.mode} isClaude=${status.claudeIsAssistant} screenOn=${status.screenOn} " +
+                "locked=${status.locked} secure=${status.securelyLocked} overlay=${status.canWakeFromBackground} car=${CarState.connected}"
+        )
         if (!status.installed) {
             WakeReporter.report(WakeState.NOT_INSTALLED)
             return null
@@ -161,6 +166,7 @@ object ClaudeAssistant {
         if (settings.pauseMusicFirst && (pausedMusic || app.getSystemService(AudioManager::class.java).isMusicActive)) {
             ClaudeEnder.sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PAUSE)
         }
+        DiagLog.add("Wake plan: ${plan.joinToString()}")
         return Prepared(plan, status)
     }
 
@@ -175,6 +181,7 @@ object ClaudeAssistant {
             context.startActivity(intent, phoneDisplay())
         } catch (e: RuntimeException) {
             Log.w(TAG, "Couldn't start the wake screen", e)
+            DiagLog.add("Wake screen refused: $e")
             WakeReporter.report(WakeState.FAILED)
             return
         }
@@ -203,9 +210,11 @@ object ClaudeAssistant {
             true
         } catch (e: ReflectiveOperationException) {
             Log.w(TAG, "launchAssist not allowed", e)
+            DiagLog.add("launchAssist not allowed: ${e.cause ?: e}")
             false
         } catch (e: RuntimeException) {
             Log.w(TAG, "launchAssist failed", e)
+            DiagLog.add("launchAssist failed: $e")
             false
         }
     }
@@ -236,6 +245,10 @@ object ClaudeAssistant {
         context.getSystemService(AudioManager::class.java).activeRecordingConfigurations
             .filter { !it.isClientSilenced }
             .map { it.clientAudioSessionId }
+
+    /** As [liveRecordings], with the ones Android is silencing (as it does during a phone call). */
+    fun allRecordings(context: Context): List<Int> =
+        context.getSystemService(AudioManager::class.java).activeRecordingConfigurations.map { it.clientAudioSessionId }
 
     /**
      * Records the hand-off and follows the conversation from there ([ClaudeSession]). [baseline] is

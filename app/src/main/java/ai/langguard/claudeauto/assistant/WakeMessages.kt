@@ -14,6 +14,7 @@ object WakeMessages {
             WakeState.WAKING -> R.string.wake_waking_title
             WakeState.SENT -> R.string.wake_sent_title
             WakeState.LISTENING -> R.string.wake_listening_title
+            WakeState.NOT_LISTENING -> R.string.wake_not_listening_title
             WakeState.NEEDS_UNLOCK -> R.string.wake_needs_unlock_title
             WakeState.NEEDS_PERMISSION -> R.string.wake_needs_permission_title
             WakeState.NOT_ASSISTANT -> R.string.wake_not_assistant_title
@@ -35,6 +36,7 @@ object WakeMessages {
             WakeState.WAKING -> R.string.wake_waking_detail
             WakeState.SENT -> R.string.wake_sent_detail
             WakeState.LISTENING -> R.string.wake_listening_detail
+            WakeState.NOT_LISTENING -> R.string.wake_not_listening_detail
             WakeState.NEEDS_UNLOCK -> R.string.wake_needs_unlock_detail
             WakeState.NEEDS_PERMISSION -> R.string.wake_needs_permission_detail
             WakeState.NOT_ASSISTANT -> R.string.wake_not_assistant_detail

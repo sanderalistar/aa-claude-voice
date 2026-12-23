@@ -35,7 +35,7 @@ class WakeReporterTest {
             setup,
         )
         val problems = WakeState.entries.filter { it.isProblem }.toSet()
-        assertEquals(setup + WakeState.NEEDS_UNLOCK + WakeState.FAILED + WakeState.END_FAILED, problems)
+        assertEquals(setup + WakeState.NEEDS_UNLOCK + WakeState.FAILED + WakeState.END_FAILED + WakeState.NOT_LISTENING, problems)
     }
 
     @Test

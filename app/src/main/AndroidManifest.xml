@@ -68,19 +68,6 @@
             android:taskAffinity=""
             android:theme="@style/Theme.ClaudeVoice.Invisible" />
 
-        <!-- "Hey Google, play Claude Voice" voice searches. Callers can only ask for a wake; the
-             methods come from Claude Voice's own settings. In Android Auto, voice search reaches the
-             media session instead (ClaudeMediaService.onPlayFromSearch). -->
-        <activity-alias
-            android:name=".assistant.VoiceSearchEntry"
-            android:exported="true"
-            android:targetActivity=".assistant.WakeActivity">
-            <intent-filter>
-                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity-alias>
-
         <!-- "Claude Voice" in Android Auto's media section (works sideloaded). -->
         <service
             android:name=".media.ClaudeMediaService"

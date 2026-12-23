@@ -38,16 +38,23 @@ enum class WakeMethod(val title: String, val detail: String) {
     /** Android only accepts these from the focused window, so the wake screen waits for focus first. */
     val needsFocus: Boolean get() = this == SHOW_ASSIST || this == VOICE_SESSION
 
+    /**
+     * Whether automatic mode may use this. The others are reported to open Claude's text chat, with a
+     * keyboard on the phone, or to do nothing: never something to fall back to while driving. They can
+     * still be chosen by hand after a test.
+     */
+    val automatic: Boolean get() = this == POWER_BUTTON || this == SHOW_ASSIST || this == VOICE_SESSION
+
     companion object {
         /**
          * What to try, in order: the method confirmed on the setup screen on its own, while it is still
-         * available, or else every method this phone supports that hasn't failed a test. (A confirmed
+         * available, or else every [automatic] method this phone supports that hasn't failed a test. (A confirmed
          * assistant method stops being available when Claude is no longer the assistant, and must not
          * wake whichever assistant replaced it.)
          */
         fun plan(pinned: WakeMethod?, available: Set<WakeMethod>, failed: Set<WakeMethod>): List<WakeMethod> {
             if (pinned != null && pinned in available) return listOf(pinned)
-            return entries.filter { it in available && it !in failed }
+            return entries.filter { it.automatic && it in available && it !in failed }
         }
 
         /**

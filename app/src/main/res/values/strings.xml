@@ -11,6 +11,8 @@
     <string name="wake_sent_detail">Speak when Claude is ready.</string>
     <string name="wake_listening_title">Claude is listening</string>
     <string name="wake_listening_detail">Speak now.</string>
+    <string name="wake_not_listening_title">Claude isn\'t listening</string>
+    <string name="wake_not_listening_detail">Try again. If it keeps happening, check your phone when you\'re parked.</string>
     <string name="wake_needs_unlock_title">Unlock your phone</string>
     <string name="wake_needs_unlock_detail">Claude needs your phone unlocked. Unlock it when you\'re parked.</string>
     <string name="wake_needs_permission_title">Setup needed</string>
@@ -48,6 +50,8 @@
     <!-- Media entry -->
     <string name="media_talk_title">Talk to Claude</string>
     <string name="media_talk_subtitle">Wakes Claude on your phone</string>
+    <string name="media_end_title">End Claude</string>
+    <string name="media_end_subtitle">Stops Claude listening</string>
     <string name="media_open_setup">Open setup</string>
     <string name="media_stop_to_end">Stop ends Claude.</string>
     <string name="media_idle_play">Press play to talk to Claude, your phone\'s assistant.</string>
@@ -85,6 +89,7 @@
     <string name="method_auto_detail">Tries the available methods in order, starting with: %1$s.</string>
     <string name="method_auto_none">Nothing available yet. Check the list above.</string>
     <string name="method_available">Available on this phone.</string>
+    <string name="method_manual_only">Available, but it probably opens a text chat, so automatic mode doesn\'t use it.</string>
     <string name="method_unavailable">Not available on this phone.</string>
     <string name="method_failed">Didn\'t work in a test; automatic mode skips it.</string>
     <string name="method_test_countdown">Waking Claude in %1$d…</string>
@@ -97,12 +102,13 @@
     <string name="method_dismiss">OK</string>
 
     <string name="end_title">Ending Claude</string>
-    <string name="end_intro">Claude keeps listening until it\'s stopped. In the car, tap End on the Claude screen, or press stop on the Claude Voice player (or the steering-wheel play/pause button, while Claude Voice is the car\'s media app). Claude Voice then closes Claude\'s assistant session and takes over the audio, which tells Claude to stop, and checks that Claude\'s microphone closed. The player\'s first stop doesn\'t take over the audio, because Android Auto also sends it when you switch music apps; if Claude is still listening, the next stop does.</string>
+    <string name="end_intro">Claude keeps listening until it\'s stopped. In the car, tap End on the Claude screen, or press stop on the Claude Voice player (or the steering-wheel play/pause button, while Claude Voice is the car\'s media app). Claude Voice then closes Claude\'s assistant session and takes over the audio, which tells Claude to stop, and checks that Claude\'s microphone closed. The player\'s first stop doesn\'t take over the audio, because Android Auto also sends it when you switch music apps; if Claude is still listening, the next stop does. \"End Claude\" in the Claude Voice list always works, even if the player shows play.</string>
     <string name="end_auto_title">End automatically when it goes quiet</string>
     <string name="end_auto_detail">Counts from when Claude last spoke or started listening. Claude Voice can\'t hear you, so if you talk (or Claude thinks silently) for longer than this, Claude is ended mid-question: pick a longer time then. If Claude keeps its audio playing even in silence, this never triggers.</string>
     <string name="end_auto_off">Off</string>
     <string name="end_auto_seconds">%1$d s</string>
     <string name="end_auto_minutes">%1$d min</string>
+    <string name="end_on_disconnect">End Claude when the phone leaves the car</string>
     <string name="end_home">Go to the home screen when ending, so Claude\'s screen closes too</string>
     <string name="end_resume_music">Resume music after ending, if it was playing when Claude woke. If Claude has a player of its own, Android may send \"play\" to Claude instead.</string>
     <string name="end_test_countdown">Ending Claude in %1$d…</string>
@@ -114,6 +120,13 @@
 
     <string name="options_title">Options</string>
     <string name="option_pause_music">Pause music before waking Claude</string>
+
+    <string name="diag_title">If something goes wrong</string>
+    <string name="diag_intro">Claude Voice keeps a short log on this phone of when it woke or ended Claude, and what your phone allowed. It can\'t hear or read your conversations. Nothing is sent unless you share it.</string>
+    <string name="diag_show">Show log</string>
+    <string name="diag_share">Share</string>
+    <string name="diag_clear">Clear</string>
+    <string name="diag_hide">Hide</string>
 
     <string name="aa_title">In Android Auto</string>
     <string name="aa_step_1">1. Turn on Android Auto developer mode: in Android Auto\'s settings, tap \"Version and permission info\" 10 times. Then in the ⋮ menu → Developer settings, turn on \"Unknown sources\".</string>

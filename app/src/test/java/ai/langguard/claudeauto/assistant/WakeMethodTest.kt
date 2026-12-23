@@ -11,7 +11,8 @@ class WakeMethodTest {
     @Test
     fun automaticTriesTheAvailableMethodsPowerButtonFirst() {
         val plan = WakeMethod.plan(pinned = null, available = all, failed = emptySet())
-        assertEquals(WakeMethod.entries, plan)
+        // Never the ones that may open a text chat on the phone.
+        assertEquals(listOf(WakeMethod.POWER_BUTTON, WakeMethod.SHOW_ASSIST, WakeMethod.VOICE_SESSION), plan)
         assertEquals(WakeMethod.POWER_BUTTON, plan.first())
     }
 
@@ -22,7 +23,7 @@ class WakeMethodTest {
             available = setOf(WakeMethod.POWER_BUTTON, WakeMethod.SHOW_ASSIST, WakeMethod.VOICE_COMMAND),
             failed = setOf(WakeMethod.POWER_BUTTON),
         )
-        assertEquals(listOf(WakeMethod.SHOW_ASSIST, WakeMethod.VOICE_COMMAND), plan)
+        assertEquals(listOf(WakeMethod.SHOW_ASSIST), plan)
     }
 
     @Test
@@ -40,7 +41,13 @@ class WakeMethodTest {
             available = setOf(WakeMethod.VOICE_COMMAND),
             failed = emptySet(),
         )
-        assertEquals(listOf(WakeMethod.VOICE_COMMAND), plan)
+        assertTrue(plan.isEmpty())
+    }
+
+    @Test
+    fun aMethodAutomaticModeSkipsCanStillBeChosen() {
+        val plan = WakeMethod.plan(pinned = WakeMethod.ASSIST_ACTIVITY, available = all, failed = emptySet())
+        assertEquals(listOf(WakeMethod.ASSIST_ACTIVITY), plan)
     }
 
     @Test

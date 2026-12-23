@@ -18,6 +18,8 @@ class ClaudeAutoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        DiagLog.open(this)
+        DiagLog.add("Claude Voice started")
         removeOldVersionData()
         CarState.watch(this)
     }

@@ -31,6 +31,14 @@ class Settings(context: Context) {
         get() = prefs.getInt(KEY_AUTO_END, AUTO_END_DEFAULT).takeIf { it in AUTO_END_CHOICES } ?: AUTO_END_DEFAULT
         set(value) = prefs.edit { putInt(KEY_AUTO_END, value) }
 
+    /**
+     * End a conversation started in the car once the phone leaves the car, so Claude's microphone
+     * isn't left on after parking. It doesn't depend on silence, so it never cuts off a pause.
+     */
+    var endOnCarDisconnect: Boolean
+        get() = prefs.getBoolean(KEY_END_ON_DISCONNECT, true)
+        set(value) = prefs.edit { putBoolean(KEY_END_ON_DISCONNECT, value) }
+
     /** When ending Claude, also go to the phone's home screen, so Claude's screen closes too. */
     var homeOnEnd: Boolean
         get() = prefs.getBoolean(KEY_HOME_ON_END, true)
@@ -46,9 +54,10 @@ class Settings(context: Context) {
     companion object {
         /** Auto-end choices in seconds, 0 = off. */
         val AUTO_END_CHOICES = listOf(0, 30, 45, 60, 120)
-        const val AUTO_END_DEFAULT = 0
+        const val AUTO_END_DEFAULT = 60
 
         private const val KEY_AUTO_END = "auto_end_seconds"
+        private const val KEY_END_ON_DISCONNECT = "end_on_car_disconnect"
         private const val KEY_HOME_ON_END = "home_on_end"
         private const val KEY_RESUME_MUSIC = "resume_music_after_end"
         private const val KEY_WAKE_METHOD = "wake_method"

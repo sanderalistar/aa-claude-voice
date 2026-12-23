@@ -60,6 +60,10 @@ class ClaudeMediaService : MediaBrowserService() {
         ContextCompat.getDrawable(this, R.drawable.ic_talk_art)!!.toBitmap(ART_SIZE, ART_SIZE)
     }
 
+    private val endArt: Bitmap by lazy {
+        ContextCompat.getDrawable(this, R.drawable.ic_end)!!.toBitmap(ART_SIZE, ART_SIZE)
+    }
+
     override fun onCreate() {
         super.onCreate()
         callers = TrustedCallers(this)
@@ -96,8 +100,8 @@ class ClaudeMediaService : MediaBrowserService() {
     override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaItem>>) {
         val items = when (parentId) {
             // The host can show playable items at the top level: one tap to talk.
-            ROOT_FLAT_ID, FOLDER_ID -> mutableListOf(talkItem())
-            // Otherwise the top level must be browsable: one folder holding the talk item.
+            ROOT_FLAT_ID, FOLDER_ID -> mutableListOf(talkItem(), endItem())
+            // Otherwise the top level must be browsable: one folder holding the items.
             ROOT_ID -> mutableListOf(folderItem())
             else -> mutableListOf()
         }
@@ -110,6 +114,17 @@ class ClaudeMediaService : MediaBrowserService() {
             .setTitle(getString(R.string.media_talk_title))
             .setSubtitle(getString(R.string.media_talk_subtitle))
             .setIconBitmap(art)
+            .build(),
+        MediaItem.FLAG_PLAYABLE,
+    )
+
+    /** Always there, so Claude can be ended even when the player has lost track of it and shows ▶. */
+    private fun endItem() = MediaItem(
+        MediaDescription.Builder()
+            .setMediaId(END_ID)
+            .setTitle(getString(R.string.media_end_title))
+            .setSubtitle(getString(R.string.media_end_subtitle))
+            .setIconBitmap(endArt)
             .build(),
         MediaItem.FLAG_PLAYABLE,
     )
@@ -128,7 +143,10 @@ class ClaudeMediaService : MediaBrowserService() {
     private val callback = object : MediaSession.Callback() {
         // Choosing "Talk to Claude" always wakes Claude, also to talk again while it's awake.
         override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
-            if (mediaId == TALK_ID) wakeClaude()
+            when (mediaId) {
+                TALK_ID -> wakeClaude()
+                END_ID -> if (trustedCaller()) ClaudeEnder.end(this@ClaudeMediaService, forced = true)
+            }
         }
 
         // "Hey Google, play Claude Voice" lands here.
@@ -269,6 +287,7 @@ class ClaudeMediaService : MediaBrowserService() {
         const val ROOT_FLAT_ID = "root_flat"
         const val FOLDER_ID = "claude"
         const val TALK_ID = "talk_to_claude"
+        const val END_ID = "end_claude"
         const val ART_SIZE = 256
 
         /** Android Auto's automatic play at the start of a drive comes within this of connecting. */
