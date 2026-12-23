@@ -32,6 +32,9 @@ object ClaudeAssistant {
     /** If the wake screen hasn't checked in by then, Android most likely blocked the launch. */
     private const val CHECK_IN_TIMEOUT_MS = 2_500L
 
+    private const val QUIET_POLL_MS = 100L
+    private const val OWN_PAUSE_MS = 1_000L
+
     /** Ignore repeat taps (and duplicate callbacks) this close together. */
     private const val DEBOUNCE_MS = 2_000L
 
@@ -104,8 +107,45 @@ object ClaudeAssistant {
         }
         wokenInCar = CarState.connected
         val prepared = prepare(app) ?: return
-        var plan = prepared.plan
-        val status = prepared.status
+        if (!prepared.askedMusicToPause) return launch(app, prepared.plan)
+
+        WakeReporter.report(WakeState.WAKING)
+        val askedFor = epoch
+        val startedAt = SystemClock.elapsedRealtime()
+        val wait = QuietWait(startedAt)
+        val whenQuiet = object : Runnable {
+            override fun run() {
+                if (waitingForQuiet !== this) return
+                val playing = ClaudeSession.mediaPlaying(app)
+                val now = SystemClock.elapsedRealtime()
+                if (!wait.isOver(now, playing)) {
+                    main.postDelayed(this, QUIET_POLL_MS)
+                    return
+                }
+                waitingForQuiet = null
+                // Ended or cancelled while waiting: don't start Claude now.
+                if (askedFor != epoch) return
+                DiagLog.add("Waited ${now - startedAt} ms for the music; still playing: $playing")
+                launch(app, prepared.plan)
+            }
+        }
+        waitingForQuiet = whenQuiet
+        whenQuiet.run()
+    }
+
+    private var askedMusicToPauseAt = Long.MIN_VALUE / 2
+
+    /** A pause arriving now is most likely our own request to the music, passed on to us. */
+    val justAskedMusicToPause: Boolean
+        get() = SystemClock.elapsedRealtime() - askedMusicToPauseAt < OWN_PAUSE_MS
+
+    /** The wake that is waiting for the music to stop, if any. A newer wake replaces it. */
+    private var waitingForQuiet: Runnable? = null
+
+    private fun launch(app: Context, methods: List<WakeMethod>) {
+        var plan = methods
+        // Read afresh: the screen may have gone off, or been locked, while waiting for the music.
+        val status = status(app)
 
         // With the screen on, the power-button path needs nothing from us: no wake screen, no permission.
         // An assistant session shows above the lock screen; an assistant activity would stay hidden
@@ -134,7 +174,7 @@ object ClaudeAssistant {
         return true
     }
 
-    private class Prepared(val plan: List<WakeMethod>, val status: Status)
+    private class Prepared(val plan: List<WakeMethod>, val askedMusicToPause: Boolean)
 
     /**
      * Works out what to try, reports why not if nothing can be tried, and pauses music if
@@ -170,13 +210,17 @@ object ClaudeAssistant {
         // Remembered for this wake only: ClaudeSession takes it over once Claude has the conversation.
         // Paused by us now, or by Claude when it takes the audio: either way, it can be resumed after.
         // A media player, not a navigation prompt (which also counts as "music active").
-        pausedMusic = ClaudeSession.mediaPlaying(app)
+        // If an earlier tap is still waiting for the music to stop, it was already playing then.
+        pausedMusic = ClaudeSession.mediaPlaying(app) || (waitingForQuiet != null && pausedMusic)
+        waitingForQuiet = null
         pausedMusicAt = SystemClock.elapsedRealtime()
-        if (settings.pauseMusicFirst && (pausedMusic || app.getSystemService(AudioManager::class.java).isMusicActive)) {
+        val pauseMusic = settings.pauseMusicFirst && (pausedMusic || app.getSystemService(AudioManager::class.java).isMusicActive)
+        if (pauseMusic) {
+            askedMusicToPauseAt = SystemClock.elapsedRealtime()
             ClaudeEnder.sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PAUSE)
         }
         DiagLog.add("Wake plan: ${plan.joinToString()}")
-        return Prepared(plan, status)
+        return Prepared(plan, askedMusicToPause = pauseMusic)
     }
 
     private fun startWakeScreen(context: Context, plan: List<WakeMethod>, canWakeFromBackground: Boolean) {

@@ -164,7 +164,7 @@ class ClaudeMediaService : MediaBrowserService() {
         // ■ ends Claude while it is being woken or is awake. Android Auto also pauses and stops the
         // old app by itself when the driver switches to another media app, so ClaudeEnder doesn't
         // take over the audio on this first try (see its fromCarPause).
-        override fun onPause() = endClaude()
+        override fun onPause() = pausedByCar()
         override fun onStop() = endClaude()
 
         // The steering-wheel buttons, handled here so a press acts at once: the default handling
@@ -179,7 +179,8 @@ class ClaudeMediaService : MediaBrowserService() {
             val mode = mode()
             when (event.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_PLAY -> play()
-                KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> endClaude()
+                KeyEvent.KEYCODE_MEDIA_PAUSE -> pausedByCar()
+                KeyEvent.KEYCODE_MEDIA_STOP -> endClaude()
                 // Play/pause: whichever the player offers now.
                 else -> if (mode.offersStop) endClaude() else play()
             }
@@ -208,6 +209,15 @@ class ClaudeMediaService : MediaBrowserService() {
             return
         }
         wakeClaude()
+    }
+
+    /** The player's own button is stop, so a pause comes from the car or a pause key. */
+    private fun pausedByCar() {
+        if (ClaudeAssistant.justAskedMusicToPause) {
+            DiagLog.add("Ignored a pause meant for the music")
+            return
+        }
+        endClaude()
     }
 
     private fun endClaude() {
