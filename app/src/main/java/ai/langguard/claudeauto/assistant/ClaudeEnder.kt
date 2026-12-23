@@ -147,6 +147,9 @@ object ClaudeEnder {
         // have handed it back; taking audio focus for good stops that, so resume it either way.
         val resumeMusic = !leftCar && pausedMusic && (settings.resumeMusicAfterEnd || !settings.pauseMusicFirst)
         ClaudeSession.stop()
+        // Already ended before the phone left the car: the owner may well open Claude on the phone now,
+        // and what is playing is a podcast rather than Claude. Leave it all alone.
+        if (leftCar && trace?.closed == true && !conversation) return true
 
         val attempt = when {
             conversation -> Attempt(
@@ -196,9 +199,8 @@ object ClaudeEnder {
                 WakeReporter.report(WakeState.NOT_RUNNING)
                 // A wake this end cancelled may have paused the music.
                 if (resumeMusic && !ClaudeSession.mediaPlaying(app)) sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
-                // Claude may only be starting up or thinking. But if it was already ended before the phone
-                // left the car, the owner may well open it on the phone now: leave that alone.
-                if (trace != null && !(leftCar && trace.closed)) {
+                // Claude may only be starting up or thinking.
+                if (trace != null) {
                     ClaudeSession.watchAfterEnd(
                         app, WakeReporter.status.value, trace, endAgain = leftCar && !again, closed = trace.closed,
                     )
@@ -365,7 +367,8 @@ object ClaudeEnder {
         // most likely the owner's own doing.
         if (!attempt.listening || !attempt.leftCar) attempt.trace?.let {
             ClaudeSession.watchAfterEnd(
-                context, WakeReporter.status.value, it, endAgain = attempt.leftCar && !attempt.again, closed = attempt.listening,
+                context, WakeReporter.status.value, it, endAgain = attempt.leftCar && !attempt.again,
+                closed = attempt.listening || it.closed, auto = attempt.auto && !attempt.leftCar,
             )
         }
         if (!attempt.takesFocus && attempt.resumeMusic && !ClaudeSession.mediaPlaying(context)) {

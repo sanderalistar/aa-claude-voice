@@ -74,7 +74,7 @@ object ClaudeSession {
         _active.value = phase != Phase.IDLE
     }
 
-    val trace: Trace? get() = following?.let { Trace(it.baseline, it.claudeRecordings.toSet(), it.startedInCar, it.autoEndFailures, it.closed && !_active.value) }
+    val trace: Trace? get() = following?.let { Trace(it.baseline, it.claudeRecordings.toSet(), it.startedInCar, it.autoEndFailures, it.closed) }
 
     val isFollowing: Boolean get() = following != null
 
@@ -155,7 +155,9 @@ object ClaudeSession {
     }
 
     /** Watches for a moment after an end that seemed to work: the car offers play meanwhile. */
-    fun watchAfterEnd(context: Context, reported: WakeStatus, ended: Trace, endAgain: Boolean, closed: Boolean) {
+    fun watchAfterEnd(context: Context, reported: WakeStatus, ended: Trace, endAgain: Boolean, closed: Boolean, auto: Boolean = false) {
+        // Counts as a failure only if Claude listens again without having been woken.
+        val failures = ended.autoEndFailures + if (auto) 1 else 0
         start(
             Follow(
                 app = context.applicationContext as Application,
@@ -163,7 +165,8 @@ object ClaudeSession {
                 method = null,
                 baseline = ended.baseline,
                 pausedMusic = false,
-                autoEndMs = autoEndMs(context),
+                autoEndMs = if (failures < MAX_AUTO_END_FAILURES) autoEndMs(context) else 0,
+                autoEndFailures = failures,
                 afterFailedEnd = false,
                 startedInCar = ended.startedInCar,
                 endAgain = endAgain,
@@ -232,7 +235,7 @@ object ClaudeSession {
         var endAgain: Boolean = false,
         val autoEndFailures: Int = 0,
         /** See [Trace.closed]. */
-        val closed: Boolean = false,
+        var closed: Boolean = false,
         watchOnly: Boolean = false,
     ) : Runnable {
         private val startedAt = SystemClock.elapsedRealtime()
@@ -310,6 +313,7 @@ object ClaudeSession {
                 }
                 ConversationTracker.Event.RESUMED -> {
                     // Resumed only on a recording: Claude is listening again.
+                    closed = false
                     setPhase(Phase.AWAKE)
                     // Only over our own "over"; anything else showing is newer.
                     if (WakeReporter.status.value === reported) reported = WakeReporter.report(WakeState.LISTENING, method)
