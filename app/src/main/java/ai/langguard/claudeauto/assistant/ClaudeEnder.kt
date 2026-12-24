@@ -392,6 +392,7 @@ object ClaudeEnder {
     fun bringMusicBack(context: Context, inCar: Boolean) {
         val app = context.applicationContext
         val wakes = ClaudeAssistant.wakes
+        var asked = false
         fun play(triesLeft: Int) {
             if (inCar && !CarState.connected) return
             // Claude was woken again, or a call came in: leave the audio alone.
@@ -400,8 +401,12 @@ object ClaudeEnder {
             val call = ClaudeAssistant.anyCall(app)
             val playing = ClaudeSession.mediaPlaying(app)
             DiagLog.add("Bringing music back: already playing=$playing call=$call, tries left=$triesLeft")
-            if (triesLeft == 0) return
-            if (!playing && !call) sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
+            // It started: a pause from here on is the driver's.
+            if (triesLeft == 0 || (asked && playing)) return
+            if (!playing && !call) {
+                asked = true
+                sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
+            }
             main.postDelayed({ play(triesLeft - 1) }, MUSIC_CHECK_MS)
         }
         play(triesLeft = 3)
