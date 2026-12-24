@@ -46,8 +46,14 @@ class Settings(context: Context) {
 
     /** After ending Claude, resume the music that was playing when Claude was woken. */
     var resumeMusicAfterEnd: Boolean
-        get() = prefs.getBoolean(KEY_RESUME_MUSIC, false)
+        get() = prefs.getBoolean(KEY_RESUME_MUSIC, true)
         set(value) = prefs.edit { putBoolean(KEY_RESUME_MUSIC, value) }
+
+    /**
+     * Whether music stopped for a conversation comes back after it. With [pauseMusicFirst] off it always
+     * does: Claude took the audio then, and would have handed it back.
+     */
+    val bringsMusicBack: Boolean get() = resumeMusicAfterEnd || !pauseMusicFirst
 
     private fun methodOrNull(name: String) = WakeMethod.entries.firstOrNull { it.name == name }
 

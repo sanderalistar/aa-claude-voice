@@ -221,7 +221,7 @@ session, without taking audio focus or going home. It says "Claude stopped" if t
 
 If an end doesn't stop Claude ("Claude may still be listening"), Claude Voice keeps following the conversation, so ■ on the player can try again, this time with audio focus. Auto-end retries once.
 
-The other end options are **Go to the home screen when ending** (on by default) and **Resume music after ending** (off by default). The second resumes the music that was playing when Claude woke. With *Pause music before waking Claude* turned off, Claude Voice always resumes it: Claude paused it, and ending takes audio focus for good, so it would otherwise stay paused. Android sends "play" to the app that most recently played audio and has a media player, so if Claude has one, "play" could go to Claude.
+The other end options are **Go to the home screen when ending** (on by default) and **Resume music after ending** (on by default). The second resumes the music that was playing when Claude woke, also when you closed Claude on the phone yourself: then about 20 seconds after Claude goes quiet, since a shorter silence may just be Claude thinking. With *Pause music before waking Claude* turned off, Claude Voice always resumes it: Claude paused it, and ending takes audio focus for good, so it would otherwise stay paused. Android sends "play" to the app that most recently played audio and has a media player, so if Claude has one, "play" could go to Claude.
 
 Ending stops music only to bring it back: if music was playing when the end began (by its content type), Claude Voice sends "play" once it lets go of the audio. Auto-end leaves the audio alone while music plays: that app has taken it from Claude already.
 
@@ -238,6 +238,7 @@ Accessibility access is powerful. The helper only acts on the Claude app's event
 ## Limitations
 
 - **Gemini in the car:** Google says [Gemini in Android Auto needs Gemini set as your phone's digital assistant](https://support.google.com/gemini/answer/16735982). With Claude as your assistant, "Hey Google", the steering-wheel voice button and voice replies to messages may stop working in the car. You can switch back under Settings → Apps → Default apps.
+- **Xiaomi, Redmi and Poco phones** (MIUI, HyperOS) need two extra permissions, for both Claude Voice and Claude: *Show on Lock screen* and *Open new windows while running in the background*. The setup screen has buttons for them. They don't replace step 3.
 - **A locked phone:** if the phone isn't kept unlocked (see [step 3](#3-keep-your-phone-unlocked-in-the-car)) and is locked with a PIN, pattern or fingerprint, Claude can only start where it can show over the lock screen, if at all. The car then says *"Unlock your phone"*, and you have to unlock it when you're parked.
 - **Not tested on real hardware yet.** Which wake method Claude responds to, how it behaves on a locked phone, and how Android Auto treats the media tile are only known once you try it.
 - **"Power-button assist" uses a system call** (reached by reflection) that some phones may block. The other methods are standard Android calls.

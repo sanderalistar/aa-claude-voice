@@ -47,6 +47,9 @@ object ClaudeEnder {
     /** Time for Claude to react before checking its microphone. */
     private const val CONFIRM_DELAY_MS = 1_500L
 
+    /** Time for a player to start after "play", before checking that it did. */
+    private const val MUSIC_CHECK_MS = 2_500L
+
     private val main = Handler(Looper.getMainLooper())
     private var lastEnd = Long.MIN_VALUE / 2
     private var nextId = 0
@@ -125,9 +128,7 @@ object ClaudeEnder {
             // another app's, for Claude.) Bring back music the wake paused, by the same rule.
             WakeReporter.report(WakeState.CANCELLED)
             val pausedForWake = ClaudeAssistant.takePausedMusic()
-            if (!leftCar && pausedForWake && (settings.resumeMusicAfterEnd || !settings.pauseMusicFirst) && !ClaudeSession.mediaPlaying(app)) {
-                sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
-            }
+            if (!leftCar && pausedForWake && settings.bringsMusicBack) bringMusicBack(app, inCar = ClaudeAssistant.wokenInCar)
             return true
         }
         val trace = ClaudeSession.trace
@@ -148,7 +149,7 @@ object ClaudeEnder {
         val pausedMusic = ClaudeSession.pausedMusic || pausedForWake
         // Claude Voice paused the music, or (with that option off) Claude took the audio and would
         // have handed it back; taking audio focus for good stops that, so resume it either way.
-        val resumeMusic = !leftCar && pausedMusic && (settings.resumeMusicAfterEnd || !settings.pauseMusicFirst)
+        val resumeMusic = !leftCar && pausedMusic && settings.bringsMusicBack
         ClaudeSession.stop()
         // Already ended before the phone left the car: the owner may well open Claude on the phone now,
         // and what is playing is a podcast rather than Claude. Leave it all alone.
@@ -201,7 +202,7 @@ object ClaudeEnder {
             else -> {
                 WakeReporter.report(WakeState.NOT_RUNNING)
                 // A wake this end cancelled may have paused the music.
-                if (resumeMusic && !ClaudeSession.mediaPlaying(app)) sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
+                if (resumeMusic) bringMusicBack(app, inCar = trace?.startedInCar ?: ClaudeAssistant.wokenInCar)
                 // Claude may only be starting up or thinking.
                 if (trace != null) {
                     ClaudeSession.watchAfterEnd(
@@ -306,7 +307,7 @@ object ClaudeEnder {
                 // Our focus stopped the music for good: bring back what the settings say, and any
                 // music that was playing just now.
                 if (current === attempt && (attempt.resumeMusic || attempt.musicPlaying)) {
-                    playMusicAgain(context, attempt)
+                    bringMusicBack(context, inCar = attempt.trace?.startedInCar == true)
                 }
             }, HOLD_FOCUS_MS)
         }
@@ -376,17 +377,34 @@ object ClaudeEnder {
                 closed = attempt.listening || it.closed, auto = attempt.auto && !attempt.leftCar,
             )
         }
-        if (!attempt.takesFocus && attempt.resumeMusic && !ClaudeSession.mediaPlaying(context)) {
+        if (!attempt.takesFocus && attempt.resumeMusic) {
             // Ended without taking audio focus (the car's pause): the music Claude Voice paused when
             // it woke Claude is still paused.
-            playMusicAgain(context, attempt)
+            bringMusicBack(context, inCar = attempt.trace?.startedInCar == true)
         }
     }
 
-    /** Unless the phone has left the car since: the music would come out of the phone. */
-    private fun playMusicAgain(context: Context, attempt: Attempt) {
-        if (attempt.trace?.startedInCar == true && !CarState.connected) return
-        sendMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
+    /**
+     * Sends "play" if nothing is playing, and looks again a moment later: a player may miss the first
+     * one, or a last sound of Claude's may have passed for music. [inCar]: the conversation was in the
+     * car, so not if the phone has left it since: the music would come out of the phone.
+     */
+    fun bringMusicBack(context: Context, inCar: Boolean) {
+        val app = context.applicationContext
+        val wakes = ClaudeAssistant.wakes
+        fun play(triesLeft: Int) {
+            if (inCar && !CarState.connected) return
+            // Claude was woken again, or a call came in: leave the audio alone.
+            if (wakes != ClaudeAssistant.wakes || ClaudeSession.active.value || ClaudeAssistant.phoneCall(app)) return
+            // An internet call, or what is left of Claude's voice mode, which may look like one: wait.
+            val call = ClaudeAssistant.anyCall(app)
+            val playing = ClaudeSession.mediaPlaying(app)
+            DiagLog.add("Bringing music back: already playing=$playing call=$call, tries left=$triesLeft")
+            if (triesLeft == 0) return
+            if (!playing && !call) sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
+            main.postDelayed({ play(triesLeft - 1) }, MUSIC_CHECK_MS)
+        }
+        play(triesLeft = 3)
     }
 
     fun sendMediaKey(context: Context, keyCode: Int) {

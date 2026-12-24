@@ -65,6 +65,11 @@ object ClaudeAssistant {
     var wokenInCar = false
         private set
 
+    /** Counts the wakes asked for, to notice a newer one. */
+    @Volatile
+    var wakes = 0
+        private set
+
     data class Status(
         val installed: Boolean,
         val versionName: String?,
@@ -107,6 +112,7 @@ object ClaudeAssistant {
             DiagLog.add("Wake ignored: another one was asked for moments ago")
             return
         }
+        wakes++
         // A tap in the car can come before this app has heard that the phone is connected.
         wokenInCar = fromCar || CarState.connected
         val prepared = prepare(app) ?: return

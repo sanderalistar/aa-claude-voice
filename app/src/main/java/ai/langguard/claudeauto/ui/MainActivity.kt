@@ -184,6 +184,19 @@ private fun ChecklistCard(status: ClaudeAssistant.Status) {
                 context.open(Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()))
             },
         )
+        if (XiaomiPermissions.apply) {
+            CheckRow(
+                // Checked for Claude Voice only: Android doesn't show other apps' permissions. Read with
+                // [status], so again whenever we come back from Xiaomi's settings.
+                ok = remember(status) { XiaomiPermissions.granted(context) },
+                title = stringResource(R.string.check_xiaomi_title),
+                detail = stringResource(R.string.check_xiaomi_detail),
+                action = stringResource(R.string.app_name),
+                onAction = { context.openXiaomiPermissions(context.packageName) },
+                secondaryAction = stringResource(R.string.check_xiaomi_claude).takeIf { status.installed },
+                onSecondaryAction = { context.openXiaomiPermissions(ClaudeAssistant.PACKAGE) },
+            )
+        }
         CheckRow(
             ok = null,
             title = stringResource(R.string.check_unlock_title),
@@ -505,6 +518,17 @@ private fun Context.open(intent: Intent) {
         startActivity(intent)
     } catch (e: ActivityNotFoundException) {
         startActivity(Intent(SystemSettings.ACTION_SETTINGS))
+    }
+}
+
+/** Falls back to Android's page of the app when Xiaomi's own can't be opened. */
+private fun Context.openXiaomiPermissions(packageName: String) {
+    try {
+        startActivity(XiaomiPermissions.editor(packageName))
+    } catch (e: ActivityNotFoundException) {
+        open(Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
+    } catch (e: SecurityException) {
+        open(Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
     }
 }
 
