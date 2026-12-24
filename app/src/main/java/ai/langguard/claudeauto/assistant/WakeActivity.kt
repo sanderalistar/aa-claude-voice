@@ -246,7 +246,7 @@ class WakeActivity : Activity() {
         done = true
         sessionPending = false
         main.removeCallbacksAndMessages(null)
-        WakeReporter.reportIfCurrent(checkIn, state)
+        if (WakeReporter.reportIfCurrent(checkIn, state)) ClaudeAssistant.wakeFailed(this)
         finish()
     }
 
@@ -263,7 +263,7 @@ class WakeActivity : Activity() {
         if (handedOff == WakeMethod.VOICE_SESSION) ClaudeAssistant.voiceSessionActive = false
         // Closed mid-attempt (Back, system, a lost keyguard callback, a restart for a configuration
         // change, which never resumes the attempt): don't leave "Waking…" behind.
-        if (!done) WakeReporter.reportIfCurrent(checkIn, WakeState.FAILED)
+        if (!done && WakeReporter.reportIfCurrent(checkIn, WakeState.FAILED)) ClaudeAssistant.wakeFailed(this)
         super.onDestroy()
     }
 

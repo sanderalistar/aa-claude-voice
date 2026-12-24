@@ -377,14 +377,14 @@ object ClaudeSession {
             if (!tracker.active) bringMusicBack(phoneCall || onHold)
         }
 
-        /** Closed on the phone rather than ended by Claude Voice: nobody else brings the music back. */
+        /** Closed on the phone, or never started listening: no end by Claude Voice brings the music back. */
         private fun bringMusicBack(call: Boolean) {
             if (!music.owed || !ClaudeAutoApp.from(app).settings.bringsMusicBack) return
             val blocked = call || ClaudeAssistant.anyCall(app) || (startedInCar && !CarState.connected) ||
                 // Only paused, not closed: the helper, or the driver, may still resume it.
                 ResumeHelperService.instance?.claudeScreen()?.voiceOpen == true
-            if (music.bringBack(heardListening, blocked, mediaPlaying(app))) {
-                DiagLog.add("Claude was closed; bringing the music back")
+            if (music.bringBack(blocked, mediaPlaying(app))) {
+                DiagLog.add("Claude is gone; bringing the music back (heard=$heardListening)")
                 ClaudeEnder.bringMusicBack(app, inCar = startedInCar)
             }
         }

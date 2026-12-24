@@ -49,6 +49,10 @@ object ClaudeEnder {
 
     /** Time for a player to start after "play", before checking that it did. */
     private const val MUSIC_CHECK_MS = 2_500L
+    private const val MUSIC_TRIES = 3
+
+    /** After a longer call, don't surprise anyone with music. */
+    private const val MUSIC_CALL_WAIT_MS = 60_000L
 
     private val main = Handler(Looper.getMainLooper())
     private var lastEnd = Long.MIN_VALUE / 2
@@ -392,24 +396,27 @@ object ClaudeEnder {
     fun bringMusicBack(context: Context, inCar: Boolean) {
         val app = context.applicationContext
         val wakes = ClaudeAssistant.wakes
-        var asked = false
+        val giveUpAt = SystemClock.elapsedRealtime() + MUSIC_CALL_WAIT_MS
+        var seenPlaying = false
         fun play(triesLeft: Int) {
             if (inCar && !CarState.connected) return
-            // Claude was woken again, or a call came in: leave the audio alone.
-            if (wakes != ClaudeAssistant.wakes || ClaudeSession.active.value || ClaudeAssistant.phoneCall(app)) return
-            // An internet call, or what is left of Claude's voice mode, which may look like one: wait.
-            val call = ClaudeAssistant.anyCall(app)
-            val playing = ClaudeSession.mediaPlaying(app)
-            DiagLog.add("Bringing music back: already playing=$playing call=$call, tries left=$triesLeft")
-            // It started: a pause from here on is the driver's.
-            if (triesLeft == 0 || (asked && playing)) return
-            if (!playing && !call) {
-                asked = true
-                sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
+            // Claude was woken again: leave the audio alone.
+            if (wakes != ClaudeAssistant.wakes || ClaudeSession.active.value) return
+            // A call, or what is left of Claude's voice mode, which may look like one: wait for it.
+            if (ClaudeAssistant.anyCall(app)) {
+                if (SystemClock.elapsedRealtime() < giveUpAt) main.postDelayed({ play(triesLeft) }, MUSIC_CHECK_MS)
+                else DiagLog.add("Not bringing music back: a call goes on")
+                return
             }
+            val playing = ClaudeSession.mediaPlaying(app)
+            DiagLog.add("Bringing music back: playing=$playing, tries left=$triesLeft")
+            // Playing at two checks, or since our "play": a pause from here on is the driver's.
+            if (triesLeft == 0 || (playing && (seenPlaying || triesLeft < MUSIC_TRIES))) return
+            seenPlaying = playing
+            if (!playing) sendMediaKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)
             main.postDelayed({ play(triesLeft - 1) }, MUSIC_CHECK_MS)
         }
-        play(triesLeft = 3)
+        play(triesLeft = MUSIC_TRIES)
     }
 
     fun sendMediaKey(context: Context, keyCode: Int) {

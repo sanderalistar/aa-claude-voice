@@ -170,6 +170,7 @@ object ClaudeAssistant {
             plan = plan.drop(1)
             if (plan.isEmpty()) {
                 WakeReporter.report(WakeState.FAILED)
+                wakeFailed(app)
                 return
             }
         }
@@ -247,11 +248,13 @@ object ClaudeAssistant {
             Log.w(TAG, "Couldn't start the wake screen", e)
             DiagLog.add("Wake screen refused: $e")
             WakeReporter.report(WakeState.FAILED)
+            wakeFailed(context)
             return
         }
         // A blocked background launch fails silently; the wake screen checks in when it does start.
         main.postDelayed({
-            WakeReporter.reportIfCurrent(sent, if (canWakeFromBackground) WakeState.FAILED else WakeState.NEEDS_PERMISSION)
+            val state = if (canWakeFromBackground) WakeState.FAILED else WakeState.NEEDS_PERMISSION
+            if (WakeReporter.reportIfCurrent(sent, state)) wakeFailed(context)
         }, CHECK_IN_TIMEOUT_MS)
     }
 
@@ -391,6 +394,16 @@ object ClaudeAssistant {
         val fresh = pausedMusic && SystemClock.elapsedRealtime() - pausedMusicAt < PAUSED_MUSIC_MAX_AGE_MS
         pausedMusic = false
         return fresh
+    }
+
+    /** Claude wasn't handed anything (a locked phone, a blocked start): bring back music this wake stopped. */
+    fun wakeFailed(context: Context) {
+        val app = context.applicationContext
+        // Talking again while Claude has the conversation: it still does, so the music stays owed to that.
+        if (ClaudeSession.active.value) return
+        if (takePausedMusic() && ClaudeAutoApp.from(app).settings.bringsMusicBack) {
+            ClaudeEnder.bringMusicBack(app, inCar = wokenInCar)
+        }
     }
 
     private const val PAUSED_MUSIC_MAX_AGE_MS = 60_000L

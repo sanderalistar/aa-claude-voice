@@ -185,10 +185,15 @@ private fun ChecklistCard(status: ClaudeAssistant.Status) {
             },
         )
         if (XiaomiPermissions.apply) {
+            // For Claude Voice only: Android doesn't show other apps' permissions. Not part of [status],
+            // so read again here whenever we come back from Xiaomi's settings.
+            var granted by remember { mutableStateOf(XiaomiPermissions.granted(context)) }
+            LifecycleResumeEffect(Unit) {
+                granted = XiaomiPermissions.granted(context)
+                onPauseOrDispose { }
+            }
             CheckRow(
-                // Checked for Claude Voice only: Android doesn't show other apps' permissions. Read with
-                // [status], so again whenever we come back from Xiaomi's settings.
-                ok = remember(status) { XiaomiPermissions.granted(context) },
+                ok = granted,
                 title = stringResource(R.string.check_xiaomi_title),
                 detail = stringResource(R.string.check_xiaomi_detail),
                 action = stringResource(R.string.app_name),

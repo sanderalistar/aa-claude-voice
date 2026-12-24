@@ -85,7 +85,7 @@
     <string name="check_overlay_action">Allow</string>
     <string name="check_overlay_app_info">App info</string>
     <string name="check_xiaomi_title">Xiaomi, Redmi and Poco: lock screen</string>
-    <string name="check_xiaomi_detail">These phones have extra switches. Turn on \"Show on Lock screen\" and \"Open new windows while running in the background\" for both apps below. A check mark here is only about Claude Voice; check Claude yourself.</string>
+    <string name="check_xiaomi_detail">These phones have extra switches. Turn on \"Show on Lock screen\" and \"Open new windows while running in the background\" for both apps below. A check mark here is only about Claude Voice; check Claude yourself. With a PIN or fingerprint lock you may still have to unlock: see the next point.</string>
     <string name="check_xiaomi_claude">Claude</string>
     <string name="check_unlock_title">Phone stays unlocked in the car</string>
     <string name="check_unlock_detail">If your phone is locked with a PIN, pattern or fingerprint, Claude can only start as an overlay assistant, or not at all. Extend Unlock (Smart Lock) with your car\'s Bluetooth as a trusted device keeps the phone unlocked while you drive.</string>
