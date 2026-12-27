@@ -227,13 +227,16 @@ Ending stops music only to bring it back: if music was playing when the end bega
 
 The steering-wheel play/pause button works while Claude Voice is the car's media app. Android Auto also pauses or stops apps on its own (switching to another media app, the car turning off); those only end Claude while it is being woken or is awake.
 
-## If Claude starts paused (optional helper)
+## If Claude starts paused
 
-Claude pauses its voice mode when another app uses the audio, and only a press on its screen ("Tap to resume") gets it going again. In the car that can happen just as Claude starts. Claude Voice first waits a moment before starting Claude. If that isn't enough, turn on **Claude Voice: resume Claude** in Android's accessibility settings (the setup screen has a button for it). It is off by default.
+In the car, Claude can open with "Paused while another app is using audio. Tap to resume." The likely cause, from [another voice app's logs](https://github.com/openclaw/openclaw/issues/205556): when an app switches to the car's Bluetooth hands-free, Android Auto takes the audio for about 0.6 seconds, and Claude pauses itself. Claude Voice can't press "resume" for you: that takes Android's accessibility access, and some banking apps refuse to open while an app from outside Google Play has that.
 
-It then presses "Tap to resume" for you, and keeps the phone's screen on during the conversation. That also works if you opened Claude with the phone's power button while connected to Android Auto. It doesn't press after you or Claude Voice ended the conversation, after you chose something else in the car, or during a phone call or a spoken direction, and it tries not to during an internet call. After six presses that don't last, it gives up. Music you start mid-conversation wins. It recognizes Claude's English text only.
+What may prevent it is keeping Claude off the car's hands-free. Try these when you're parked, one at a time:
 
-Accessibility access is powerful. The helper only acts on the Claude app's events, and only asks for the content of Claude's own windows. It stores no text from them: the log only says whether Claude was open and paused. The app has no internet permission. The recognition is adapted from [Talk to Claude](https://github.com/joshunrau/talk-to-claude) (MIT, see `THIRD_PARTY_NOTICES.md`).
+1. In Claude's voice mode, look for the audio output button and choose the phone instead of the car.
+2. In the phone's Bluetooth settings, open your car and turn off **Phone calls**. Calls then no longer go through the car, and Android Auto may turn it on again.
+
+The log on the setup screen shows `callDevice=7` while hands-free is used.
 
 ## Limitations
 

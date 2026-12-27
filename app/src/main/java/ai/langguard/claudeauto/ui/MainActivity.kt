@@ -9,7 +9,6 @@ import ai.langguard.claudeauto.assistant.WakeMessages
 import ai.langguard.claudeauto.assistant.WakeMethod
 import ai.langguard.claudeauto.assistant.WakeState
 import ai.langguard.claudeauto.assistant.WakeTest
-import ai.langguard.claudeauto.resume.ResumeHelperService
 import ai.langguard.claudeauto.settings.Settings
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -112,7 +111,7 @@ private fun SetupScreen() {
             ChecklistCard(status)
             WakeMethodCard(status.available, settings) { refresh++ }
             EndCard(settings)
-            HelperCard(refresh)
+            PausedCard()
             OptionsCard(settings)
             AndroidAutoCard()
             DiagnosticsCard()
@@ -422,34 +421,17 @@ private fun EndCard(settings: Settings) {
     }
 }
 
-/** Optional. Says what the permission allows before sending the owner to Android's settings. */
+/** Claude pauses itself when Android Auto takes the audio; only the way it is connected can prevent that. */
 @Composable
-private fun HelperCard(refresh: Int) {
+private fun PausedCard() {
     val context = LocalContext.current
-    var turnedOn by remember { mutableStateOf(ResumeHelperService.isTurnedOn(context)) }
-    var running by remember { mutableStateOf(ResumeHelperService.instance != null) }
-    LifecycleResumeEffect(refresh) {
-        turnedOn = ResumeHelperService.isTurnedOn(context)
-        running = ResumeHelperService.instance != null
-        onPauseOrDispose { }
-    }
-    Section(stringResource(R.string.helper_title)) {
-        Text(stringResource(R.string.helper_intro), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(R.string.helper_privacy), style = MaterialTheme.typography.bodyMedium)
-        CheckRow(
-            // Null: optional, so off is not a mistake.
-            ok = if (turnedOn) running else null,
-            title = stringResource(R.string.helper_label),
-            detail = stringResource(
-                when {
-                    turnedOn && running -> R.string.helper_on
-                    turnedOn -> R.string.helper_not_running
-                    else -> R.string.helper_off
-                }
-            ),
-            action = stringResource(R.string.helper_action),
-            onAction = { context.open(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS)) },
-        )
+    Section(stringResource(R.string.paused_title)) {
+        listOf(R.string.paused_intro, R.string.paused_step_1, R.string.paused_step_2).forEach {
+            Text(stringResource(it), style = MaterialTheme.typography.bodyMedium)
+        }
+        OutlinedButton(onClick = { context.open(Intent(SystemSettings.ACTION_BLUETOOTH_SETTINGS)) }) {
+            Text(stringResource(R.string.paused_action))
+        }
     }
 }
 

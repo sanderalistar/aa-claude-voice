@@ -2,13 +2,12 @@ package ai.langguard.claudeauto.assistant
 
 import ai.langguard.claudeauto.ClaudeAutoApp
 import ai.langguard.claudeauto.DiagLog
-import ai.langguard.claudeauto.resume.ClaudeResumer
-import ai.langguard.claudeauto.resume.ResumeHelperService
 import android.app.Application
 import android.app.KeyguardManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -80,14 +79,6 @@ object ClaudeSession {
 
     val isFollowing: Boolean get() = following != null
 
-    /** The conversation was started in the car, and nobody has tried to end it: a paused Claude may be resumed. */
-    val mayResume: Boolean
-        get() = following?.let { it.startedInCar && !it.watchOnly && !it.afterFailedEnd && !it.endAgain } == true
-
-    /** Claude's microphone is on right now, as far as can be told. */
-    fun microphoneOn(context: Context): Boolean =
-        following?.let { Microphones.newSince(ClaudeAssistant.liveRecordings(context), it.baseline) > 0 } == true
-
     /** Claude never seemed to listen in the followed conversation (which hasn't been ended either). */
     val neverHeard: Boolean get() = _active.value && following?.heardListening == false
 
@@ -129,7 +120,6 @@ object ClaudeSession {
             // Talking again while Claude is awake: it still is.
             if (_phase.value == Phase.AWAKE) Phase.AWAKE else Phase.STARTING,
         )
-        if (following?.startedInCar == true) ClaudeResumer.start(context)
     }
 
     /**
@@ -254,7 +244,7 @@ object ClaudeSession {
         val autoEndFailures: Int = 0,
         /** See [Trace.closed]. */
         var closed: Boolean = false,
-        val watchOnly: Boolean = false,
+        watchOnly: Boolean = false,
     ) : Runnable {
         private val music = OwedMusic(pausedMusic)
         val pausedMusic: Boolean get() = music.owed
@@ -296,7 +286,10 @@ object ClaudeSession {
         private fun logActivity(recording: Boolean, onHold: Boolean, phoneCall: Boolean) {
             val sounds = app.getSystemService(AudioManager::class.java).activePlaybackConfigurations
                 .map { "${it.audioAttributes.usage}/${it.audioAttributes.contentType}" }.distinct().sorted()
-            val activity = "mic=$recording onHold=$onHold call=$phoneCall playing=$sounds " +
+            val audio = app.getSystemService(AudioManager::class.java)
+            // 7 is a car's or headset's hands-free (AudioDeviceInfo.TYPE_BLUETOOTH_SCO), 2 the phone's speaker.
+            val device = if (Build.VERSION.SDK_INT >= 31) audio.communicationDevice?.type else null
+            val activity = "mic=$recording onHold=$onHold call=$phoneCall playing=$sounds mode=${audio.mode} callDevice=$device " +
                 "screenOn=${app.getSystemService(PowerManager::class.java).isInteractive} " +
                 "locked=${app.getSystemService(KeyguardManager::class.java).isKeyguardLocked}"
             if (activity != loggedActivity) DiagLog.add("Now: $activity")
@@ -371,7 +364,6 @@ object ClaudeSession {
                 ConversationTracker.Event.GONE -> {
                     stop()
                     WakeReporter.reportIfCurrent(reported, WakeState.IDLE)
-                    ClaudeResumer.followingOver(app)
                 }
             }
             if (!tracker.active) bringMusicBack(phoneCall || onHold)
@@ -380,9 +372,7 @@ object ClaudeSession {
         /** Closed on the phone, or never started listening: no end by Claude Voice brings the music back. */
         private fun bringMusicBack(call: Boolean) {
             if (!music.owed || !ClaudeAutoApp.from(app).settings.bringsMusicBack) return
-            val blocked = call || ClaudeAssistant.anyCall(app) || (startedInCar && !CarState.connected) ||
-                // Only paused, not closed: the helper, or the driver, may still resume it.
-                ResumeHelperService.instance?.claudeScreen()?.voiceOpen == true
+            val blocked = call || ClaudeAssistant.anyCall(app) || (startedInCar && !CarState.connected)
             if (music.bringBack(blocked, mediaPlaying(app))) {
                 DiagLog.add("Claude is gone; bringing the music back (heard=$heardListening)")
                 ClaudeEnder.bringMusicBack(app, inCar = startedInCar)

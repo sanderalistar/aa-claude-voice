@@ -2,7 +2,6 @@ package ai.langguard.claudeauto.assistant
 
 import ai.langguard.claudeauto.ClaudeAutoApp
 import ai.langguard.claudeauto.DiagLog
-import ai.langguard.claudeauto.resume.ResumeHelperService
 import android.app.ActivityOptions
 import android.app.KeyguardManager
 import android.app.SearchManager
@@ -21,7 +20,6 @@ import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
 import java.lang.reflect.Method
-import java.util.Locale
 
 /**
  * Finds and wakes the official Claude app as your phone's assistant. This app never talks to
@@ -196,8 +194,7 @@ object ClaudeAssistant {
         val status = status(app)
         DiagLog.add(
             "Wake: assistant=${status.assistant.mode} isClaude=${status.claudeIsAssistant} screenOn=${status.screenOn} " +
-                "locked=${status.locked} secure=${status.securelyLocked} overlay=${status.canWakeFromBackground} car=${CarState.connected} " +
-                "helper=${ResumeHelperService.instance != null} language=${Locale.getDefault().language}"
+                "locked=${status.locked} secure=${status.securelyLocked} overlay=${status.canWakeFromBackground} car=${CarState.connected}"
         )
         if (!status.installed) {
             WakeReporter.report(WakeState.NOT_INSTALLED)

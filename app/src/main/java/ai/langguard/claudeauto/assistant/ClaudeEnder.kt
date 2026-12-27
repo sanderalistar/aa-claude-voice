@@ -2,7 +2,6 @@ package ai.langguard.claudeauto.assistant
 
 import ai.langguard.claudeauto.ClaudeAutoApp
 import ai.langguard.claudeauto.DiagLog
-import ai.langguard.claudeauto.resume.ClaudeResumer
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -118,8 +117,6 @@ object ClaudeEnder {
         // An end still under way: this press is part of it, and its result is coming.
         if (current != null) return false
         lastEnd = now
-        // A paused Claude must stay paused from here on.
-        ClaudeResumer.stop()
         DiagLog.add("End: auto=$auto fromCarPause=$fromCarPause forced=$forced leftCar=$leftCar phase=${ClaudeSession.phase.value}")
         // A wake still on its way would otherwise start Claude right after this.
         ClaudeAssistant.cancelPendingWakes()

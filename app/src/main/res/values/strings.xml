@@ -127,16 +127,11 @@
         <item quantity="other">Test: end Claude in %1$d seconds</item>
     </plurals>
 
-    <string name="helper_title">If Claude starts paused (optional)</string>
-    <string name="helper_label">Claude Voice: resume Claude</string>
-    <string name="helper_summary">Presses \"Tap to resume\" in Claude while you drive</string>
-    <string name="helper_description">When Claude pauses because another app uses the audio, this presses \"Tap to resume\" for you, and keeps the screen on during the conversation. Only while connected to Android Auto. It looks only at the Claude app, stores no text from it and can\'t go online.</string>
-    <string name="helper_intro">In the car, Claude can open with \"Paused while another app is using audio. Tap to resume.\" Claude Voice can press that for you, and keep the screen on while you talk. Turn this on only if you need it. It only works if the Claude app is in English.</string>
-    <string name="helper_privacy">This uses Android\'s accessibility access, which is powerful: it lets Claude Voice read Claude\'s screen and press things on it. It looks only at the Claude app, and only while you\'re connected to Android Auto. It stores no text from Claude\'s screen, only whether Claude was paused, for the log below. Claude Voice has no internet access.</string>
-    <string name="helper_on">On.</string>
-    <string name="helper_not_running">Turned on, but Android isn\'t running it. Turn it off and on again.</string>
-    <string name="helper_off">Off. Tap Open accessibility settings, find \"Claude Voice: resume Claude\" (often under Downloaded apps) and turn it on. If Android blocks it, open App info for Claude Voice, tap ⋮ → \"Allow restricted settings\", and try again.</string>
-    <string name="helper_action">Open accessibility settings</string>
+    <string name="paused_title">If Claude starts paused</string>
+    <string name="paused_intro">In the car, Claude can open with \"Paused while another app is using audio\". Most likely that is because Claude switches to the car\'s Bluetooth hands-free, and Android Auto then takes the audio for a moment. These may prevent it. Try them when you\'re parked, one at a time.</string>
+    <string name="paused_step_1">1. In Claude\'s voice mode, look for the audio output button and choose the phone instead of the car.</string>
+    <string name="paused_step_2">2. In your phone\'s Bluetooth settings, open your car and turn off \"Phone calls\". Calls then no longer go through the car, so turn it back on if it doesn\'t help. Android Auto may turn it on again.</string>
+    <string name="paused_action">Open Bluetooth settings</string>
 
     <string name="options_title">Options</string>
     <string name="option_pause_music">Pause music before waking Claude</string>

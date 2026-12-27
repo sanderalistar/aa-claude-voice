@@ -10,7 +10,6 @@ import ai.langguard.claudeauto.assistant.WakeMessages
 import ai.langguard.claudeauto.assistant.WakeReporter
 import ai.langguard.claudeauto.assistant.WakeState
 import ai.langguard.claudeauto.assistant.WakeStatus
-import ai.langguard.claudeauto.resume.ClaudeResumer
 import ai.langguard.claudeauto.ui.MainActivity
 import android.app.PendingIntent
 import android.content.Intent
@@ -249,13 +248,7 @@ class ClaudeMediaService : MediaBrowserService() {
     }
 
     private fun endClaude() {
-        if (!trustedCaller()) return
-        if (mode().offersStop) {
-            ClaudeEnder.end(this, fromCarPause = true)
-        } else {
-            // The driver chose something else in the car, so a paused Claude stays paused.
-            ClaudeResumer.stop()
-        }
+        if (mode().offersStop && trustedCaller()) ClaudeEnder.end(this, fromCarPause = true)
     }
 
     private fun wakeClaude() {
